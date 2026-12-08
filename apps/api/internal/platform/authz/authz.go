@@ -47,36 +47,91 @@ func ParseRole(s string) (Role, bool) {
 // Action — действие, которое проверяется на сервере до чтения или изменения.
 type Action string
 
-// Действия над деревом и его участниками. Действия над персонами появятся
-// в M2 вместе с Genealogy Core.
+// Действия над деревом, его участниками и доменными сущностями.
 const (
 	ActionTreeRead   Action = "tree.read"
 	ActionTreeUpdate Action = "tree.update"
 	ActionTreeDelete Action = "tree.delete"
+	ActionTreeSearch Action = "tree.search"
+	ActionTreeGraph  Action = "tree.graph"
 
 	ActionMemberList       Action = "member.list"
 	ActionMemberInvite     Action = "member.invite"
 	ActionMemberRoleChange Action = "member.role_change"
 	ActionMemberRemove     Action = "member.remove"
+
+	ActionPersonRead   Action = "person.read"
+	ActionPersonCreate Action = "person.create"
+	ActionPersonUpdate Action = "person.update"
+	ActionPersonDelete Action = "person.delete"
+
+	ActionFamilyRead   Action = "family.read"
+	ActionFamilyCreate Action = "family.create"
+	ActionFamilyUpdate Action = "family.update"
+	ActionFamilyDelete Action = "family.delete"
+
+	ActionEventRead   Action = "event.read"
+	ActionEventCreate Action = "event.create"
+	ActionEventUpdate Action = "event.update"
+	ActionEventDelete Action = "event.delete"
 )
 
-// Can отвечает, разрешено ли роли действие. tree_admin может всё; editor,
-// researcher и viewer — только читать дерево и список участников. Неизвестные
-// роль или действие запрещены по умолчанию.
+// readActions — действия чтения: разрешены любой роли дерева.
+var readActions = map[Action]bool{
+	ActionTreeRead:   true,
+	ActionTreeSearch: true,
+	ActionTreeGraph:  true,
+	ActionMemberList: true,
+	ActionPersonRead: true,
+	ActionFamilyRead: true,
+	ActionEventRead:  true,
+}
+
+// editorActions — изменения доменных данных: разрешены tree_admin и editor.
+// Состав и параметры дерева (member.*, tree.update, tree.delete) сюда не входят.
+var editorActions = map[Action]bool{
+	ActionPersonCreate: true,
+	ActionPersonUpdate: true,
+	ActionPersonDelete: true,
+	ActionFamilyCreate: true,
+	ActionFamilyUpdate: true,
+	ActionFamilyDelete: true,
+	ActionEventCreate:  true,
+	ActionEventUpdate:  true,
+	ActionEventDelete:  true,
+}
+
+// Can отвечает, разрешено ли роли действие. tree_admin может всё; editor —
+// читать и менять доменные данные; researcher и viewer — только читать.
+// Неизвестные роль или действие запрещены по умолчанию.
 func Can(role Role, action Action) bool {
-	switch role {
-	case RoleTreeAdmin:
-		switch action {
-		case ActionTreeRead, ActionTreeUpdate, ActionTreeDelete,
-			ActionMemberList, ActionMemberInvite, ActionMemberRoleChange, ActionMemberRemove:
-			return true
-		}
-		return false
-	case RoleEditor, RoleResearcher, RoleViewer:
-		return action == ActionTreeRead || action == ActionMemberList
-	default:
+	if !role.Valid() {
 		return false
 	}
+	if role == RoleTreeAdmin {
+		return knownAction(action)
+	}
+	if readActions[action] {
+		return true
+	}
+	if role == RoleEditor {
+		return editorActions[action]
+	}
+	return false
+}
+
+// knownAction перечисляет все действия матрицы: нужно, чтобы tree_admin не
+// получал разрешение на действие, которого нет в модели.
+func knownAction(action Action) bool {
+	if readActions[action] || editorActions[action] {
+		return true
+	}
+	switch action {
+	case ActionTreeUpdate, ActionTreeDelete,
+		ActionMemberInvite, ActionMemberRoleChange, ActionMemberRemove:
+		return true
+	}
+	return false
 }
 
 // userIDKey — закрытый тип ключа контекста, чтобы значение нельзя было

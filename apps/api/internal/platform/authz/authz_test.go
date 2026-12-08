@@ -14,10 +14,48 @@ var allActions = []authz.Action{
 	authz.ActionTreeRead,
 	authz.ActionTreeUpdate,
 	authz.ActionTreeDelete,
+	authz.ActionTreeSearch,
+	authz.ActionTreeGraph,
 	authz.ActionMemberList,
 	authz.ActionMemberInvite,
 	authz.ActionMemberRoleChange,
 	authz.ActionMemberRemove,
+	authz.ActionPersonRead,
+	authz.ActionPersonCreate,
+	authz.ActionPersonUpdate,
+	authz.ActionPersonDelete,
+	authz.ActionFamilyRead,
+	authz.ActionFamilyCreate,
+	authz.ActionFamilyUpdate,
+	authz.ActionFamilyDelete,
+	authz.ActionEventRead,
+	authz.ActionEventCreate,
+	authz.ActionEventUpdate,
+	authz.ActionEventDelete,
+}
+
+// readActions — действия чтения, разрешённые любой роли дерева.
+var readActions = map[authz.Action]bool{
+	authz.ActionTreeRead:   true,
+	authz.ActionTreeSearch: true,
+	authz.ActionTreeGraph:  true,
+	authz.ActionMemberList: true,
+	authz.ActionPersonRead: true,
+	authz.ActionFamilyRead: true,
+	authz.ActionEventRead:  true,
+}
+
+// editorActions — действия редактора: доменные данные, но не состав дерева.
+var editorActions = map[authz.Action]bool{
+	authz.ActionPersonCreate: true,
+	authz.ActionPersonUpdate: true,
+	authz.ActionPersonDelete: true,
+	authz.ActionFamilyCreate: true,
+	authz.ActionFamilyUpdate: true,
+	authz.ActionFamilyDelete: true,
+	authz.ActionEventCreate:  true,
+	authz.ActionEventUpdate:  true,
+	authz.ActionEventDelete:  true,
 }
 
 func TestCan(t *testing.T) {
@@ -27,47 +65,42 @@ func TestCan(t *testing.T) {
 		action  authz.Action
 		allowed bool
 	}{
-		// tree_admin может всё.
+		// tree_admin может всё известное.
 		{"tree_admin читает дерево", authz.RoleTreeAdmin, authz.ActionTreeRead, true},
 		{"tree_admin меняет дерево", authz.RoleTreeAdmin, authz.ActionTreeUpdate, true},
 		{"tree_admin удаляет дерево", authz.RoleTreeAdmin, authz.ActionTreeDelete, true},
-		{"tree_admin видит участников", authz.RoleTreeAdmin, authz.ActionMemberList, true},
 		{"tree_admin приглашает", authz.RoleTreeAdmin, authz.ActionMemberInvite, true},
-		{"tree_admin меняет роль", authz.RoleTreeAdmin, authz.ActionMemberRoleChange, true},
-		{"tree_admin удаляет участника", authz.RoleTreeAdmin, authz.ActionMemberRemove, true},
+		{"tree_admin создаёт персону", authz.RoleTreeAdmin, authz.ActionPersonCreate, true},
+		{"tree_admin удаляет персону", authz.RoleTreeAdmin, authz.ActionPersonDelete, true},
 
-		// editor читает, но не меняет состав и параметры дерева.
+		// editor читает и меняет доменные данные, но не состав дерева.
 		{"editor читает дерево", authz.RoleEditor, authz.ActionTreeRead, true},
 		{"editor меняет дерево", authz.RoleEditor, authz.ActionTreeUpdate, false},
-		{"editor удаляет дерево", authz.RoleEditor, authz.ActionTreeDelete, false},
-		{"editor видит участников", authz.RoleEditor, authz.ActionMemberList, true},
 		{"editor приглашает", authz.RoleEditor, authz.ActionMemberInvite, false},
-		{"editor меняет роль", authz.RoleEditor, authz.ActionMemberRoleChange, false},
-		{"editor удаляет участника", authz.RoleEditor, authz.ActionMemberRemove, false},
+		{"editor создаёт персону", authz.RoleEditor, authz.ActionPersonCreate, true},
+		{"editor меняет персону", authz.RoleEditor, authz.ActionPersonUpdate, true},
+		{"editor удаляет персону", authz.RoleEditor, authz.ActionPersonDelete, true},
+		{"editor создаёт союз", authz.RoleEditor, authz.ActionFamilyCreate, true},
+		{"editor создаёт событие", authz.RoleEditor, authz.ActionEventCreate, true},
 
-		// researcher читает, но не меняет состав и параметры дерева.
-		{"researcher читает дерево", authz.RoleResearcher, authz.ActionTreeRead, true},
-		{"researcher меняет дерево", authz.RoleResearcher, authz.ActionTreeUpdate, false},
-		{"researcher удаляет дерево", authz.RoleResearcher, authz.ActionTreeDelete, false},
-		{"researcher видит участников", authz.RoleResearcher, authz.ActionMemberList, true},
-		{"researcher приглашает", authz.RoleResearcher, authz.ActionMemberInvite, false},
-		{"researcher меняет роль", authz.RoleResearcher, authz.ActionMemberRoleChange, false},
-		{"researcher удаляет участника", authz.RoleResearcher, authz.ActionMemberRemove, false},
+		// researcher только читает.
+		{"researcher читает персон", authz.RoleResearcher, authz.ActionPersonRead, true},
+		{"researcher ищет", authz.RoleResearcher, authz.ActionTreeSearch, true},
+		{"researcher строит граф", authz.RoleResearcher, authz.ActionTreeGraph, true},
+		{"researcher создаёт персону", authz.RoleResearcher, authz.ActionPersonCreate, false},
+		{"researcher меняет союз", authz.RoleResearcher, authz.ActionFamilyUpdate, false},
 
-		// viewer читает, но не меняет состав и параметры дерева.
-		{"viewer читает дерево", authz.RoleViewer, authz.ActionTreeRead, true},
-		{"viewer меняет дерево", authz.RoleViewer, authz.ActionTreeUpdate, false},
-		{"viewer удаляет дерево", authz.RoleViewer, authz.ActionTreeDelete, false},
-		{"viewer видит участников", authz.RoleViewer, authz.ActionMemberList, true},
-		{"viewer приглашает", authz.RoleViewer, authz.ActionMemberInvite, false},
-		{"viewer меняет роль", authz.RoleViewer, authz.ActionMemberRoleChange, false},
-		{"viewer удаляет участника", authz.RoleViewer, authz.ActionMemberRemove, false},
+		// viewer только читает.
+		{"viewer читает персон", authz.RoleViewer, authz.ActionPersonRead, true},
+		{"viewer читает события", authz.RoleViewer, authz.ActionEventRead, true},
+		{"viewer создаёт событие", authz.RoleViewer, authz.ActionEventCreate, false},
+		{"viewer удаляет персону", authz.RoleViewer, authz.ActionPersonDelete, false},
 
 		// Всё неизвестное запрещено по умолчанию.
 		{"неизвестная роль", authz.Role("owner"), authz.ActionTreeRead, false},
 		{"пустая роль", authz.Role(""), authz.ActionMemberList, false},
-		{"неизвестное действие у tree_admin", authz.RoleTreeAdmin, authz.Action("person.delete"), false},
-		{"неизвестное действие у viewer", authz.RoleViewer, authz.Action("person.read"), false},
+		{"неизвестное действие у tree_admin", authz.RoleTreeAdmin, authz.Action("person.purge"), false},
+		{"неизвестное действие у editor", authz.RoleEditor, authz.Action("person.purge"), false},
 	}
 
 	for _, tt := range tests {
@@ -92,8 +125,8 @@ func TestCanMatrixCoversAllActions(t *testing.T) {
 		for _, action := range allActions {
 			t.Run(string(role)+"/"+string(action), func(t *testing.T) {
 				want := role == authz.RoleTreeAdmin ||
-					action == authz.ActionTreeRead ||
-					action == authz.ActionMemberList
+					readActions[action] ||
+					(role == authz.RoleEditor && editorActions[action])
 				if got := authz.Can(role, action); got != want {
 					t.Errorf("Can(%q, %q) = %v, хотим %v", role, action, got, want)
 				}
