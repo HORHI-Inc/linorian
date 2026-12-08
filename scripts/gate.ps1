@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 # Гейт проекта: прогоняет то, что уже есть в репозитории.
 # Ничего не устанавливает и не качает. Падение = новые поломки.
 #
@@ -61,10 +61,13 @@ if (-not (Test-Path -LiteralPath (Join-Path $web 'package.json'))) {
   if (Test-Path -LiteralPath (Join-Path $legacy 'package.json')) { $web = $legacy }
 }
 $webPkg = Join-Path $web 'package.json'
+$webModules = Join-Path $web 'node_modules'
 if (Test-Path -LiteralPath $webPkg) {
   $pkg = Get-Content -LiteralPath $webPkg -Raw | ConvertFrom-Json
   $scripts = $pkg.scripts
-  if (Have 'npm') {
+  if (-not (Test-Path -LiteralPath $webModules)) {
+    $skips.Add('apps/web: node_modules нет — выполните npm --prefix apps/web install')
+  } elseif (Have 'npm') {
     if ($scripts -and $scripts.PSObject.Properties.Name -contains 'typecheck') {
       Step 'web typecheck' { & npm --prefix $web run typecheck }
     } else {

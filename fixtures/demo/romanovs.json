@@ -1,0 +1,2185 @@
+{
+  "title": "Династия Романовых",
+  "description": "Демонстрационный набор LINORIAN: династия Романовых с 1613 по 1917 год. 40 персон — цари и императоры, их супруги и дети, обеспечивающие преемственность; 15 союзов и 46 связей родитель–ребёнок. Все персоны умершие. Данные публичные, собраны по открытым источникам и не являются первоисточником; для продакшена нужна сверка с архивными документами.",
+  "sources": [
+    {
+      "title": "Романовы — Википедия",
+      "url": "https://ru.wikipedia.org/wiki/Романовы"
+    },
+    {
+      "title": "Правители Российского государства — Википедия",
+      "url": "https://ru.wikipedia.org/wiki/Правители_Российского_государства"
+    },
+    {
+      "title": "Николай II — Википедия",
+      "url": "https://ru.wikipedia.org/wiki/Николай_II"
+    },
+    {
+      "title": "Романовы — Большая российская энциклопедия",
+      "url": "https://old.bigenc.ru/domestic_history/text/v/3514210"
+    }
+  ],
+  "persons": [
+    {
+      "key": "michael-i",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Михаил",
+          "surname": "Романов",
+          "patronymic": "Фёдорович",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "12 июля 1596",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "13 июля 1645",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        }
+      ]
+    },
+    {
+      "key": "eudoxia-streshneva",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Евдокия",
+          "surname": "Стрешнева",
+          "patronymic": "Лукьяновна",
+          "language": "ru",
+          "preferred": false
+        },
+        {
+          "kind": "married",
+          "given": "Евдокия",
+          "surname": "Романова",
+          "patronymic": "Лукьяновна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "1608",
+            "calendar": "julian",
+            "precision": "year",
+            "qualifier": "exact"
+          },
+          "place": "Мещовск"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "18 августа 1645",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        }
+      ]
+    },
+    {
+      "key": "alexis-i",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Алексей",
+          "surname": "Романов",
+          "patronymic": "Михайлович",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "9 марта 1629",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "29 января 1676",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        }
+      ]
+    },
+    {
+      "key": "maria-miloslavskaya",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Мария",
+          "surname": "Милославская",
+          "patronymic": "Ильинична",
+          "language": "ru",
+          "preferred": false
+        },
+        {
+          "kind": "married",
+          "given": "Мария",
+          "surname": "Романова",
+          "patronymic": "Ильинична",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "1 апреля 1624",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "3 марта 1669",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        }
+      ]
+    },
+    {
+      "key": "natalia-naryshkina",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Наталья",
+          "surname": "Нарышкина",
+          "patronymic": "Кирилловна",
+          "language": "ru",
+          "preferred": false
+        },
+        {
+          "kind": "married",
+          "given": "Наталья",
+          "surname": "Романова",
+          "patronymic": "Кирилловна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "22 августа 1651",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "25 января 1694",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        }
+      ]
+    },
+    {
+      "key": "feodor-iii",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Фёдор",
+          "surname": "Романов",
+          "patronymic": "Алексеевич",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "30 мая 1661",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "27 апреля 1682",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        }
+      ]
+    },
+    {
+      "key": "ivan-v",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Иван",
+          "surname": "Романов",
+          "patronymic": "Алексеевич",
+          "language": "ru",
+          "preferred": true
+        },
+        {
+          "kind": "alias",
+          "given": "Иоанн",
+          "surname": "Романов",
+          "patronymic": "Алексеевич",
+          "language": "ru",
+          "preferred": false
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "27 августа 1666",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "29 января 1696",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        }
+      ]
+    },
+    {
+      "key": "praskovia-saltykova",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Прасковья",
+          "surname": "Салтыкова",
+          "patronymic": "Фёдоровна",
+          "language": "ru",
+          "preferred": false
+        },
+        {
+          "kind": "married",
+          "given": "Прасковья",
+          "surname": "Романова",
+          "patronymic": "Фёдоровна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "12 октября 1664",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "13 октября 1723",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "anna-ioannovna",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Анна",
+          "surname": "Романова",
+          "patronymic": "Иоанновна",
+          "language": "ru",
+          "preferred": true
+        },
+        {
+          "kind": "alias",
+          "given": "Анна",
+          "surname": "Романова",
+          "patronymic": "Ивановна",
+          "language": "ru",
+          "preferred": false
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "28 января 1693",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "17 октября 1740",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "catherine-ivanovna",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Екатерина",
+          "surname": "Романова",
+          "patronymic": "Иоанновна",
+          "language": "ru",
+          "preferred": true
+        },
+        {
+          "kind": "alias",
+          "given": "Екатерина",
+          "surname": "Романова",
+          "patronymic": "Ивановна",
+          "language": "ru",
+          "preferred": false
+        },
+        {
+          "kind": "married",
+          "given": "Екатерина",
+          "surname": "Мекленбург-Шверинская",
+          "patronymic": "Иоанновна",
+          "language": "ru",
+          "preferred": false
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "29 октября 1691",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "14 июня 1733",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "anna-leopoldovna",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Елизавета Катарина Кристина",
+          "surname": "Мекленбург-Шверинская",
+          "patronymic": "",
+          "language": "de",
+          "preferred": false
+        },
+        {
+          "kind": "religious",
+          "given": "Анна",
+          "surname": "Романова",
+          "patronymic": "Леопольдовна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "7 декабря 1718",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Росток"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "8 марта 1746",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Холмогоры"
+        }
+      ]
+    },
+    {
+      "key": "ivan-vi",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Иван",
+          "surname": "Романов",
+          "patronymic": "Антонович",
+          "language": "ru",
+          "preferred": true
+        },
+        {
+          "kind": "alias",
+          "given": "Иоанн",
+          "surname": "Романов",
+          "patronymic": "Антонович",
+          "language": "ru",
+          "preferred": false
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "12 августа 1740",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "5 июля 1764",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Шлиссельбург"
+        }
+      ]
+    },
+    {
+      "key": "peter-i",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Пётр",
+          "surname": "Романов",
+          "patronymic": "Алексеевич",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "30 мая 1672",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "28 января 1725",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "evdokia-lopukhina",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Евдокия",
+          "surname": "Лопухина",
+          "patronymic": "Фёдоровна",
+          "language": "ru",
+          "preferred": false
+        },
+        {
+          "kind": "married",
+          "given": "Евдокия",
+          "surname": "Романова",
+          "patronymic": "Фёдоровна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "30 июля 1669",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "27 августа 1731",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        }
+      ]
+    },
+    {
+      "key": "catherine-i",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Марта",
+          "surname": "Скавронская",
+          "patronymic": "",
+          "language": "ru",
+          "preferred": false
+        },
+        {
+          "kind": "religious",
+          "given": "Екатерина",
+          "surname": "Романова",
+          "patronymic": "Алексеевна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "5 апреля 1684",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "about"
+          },
+          "place": "Лифляндия"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "6 мая 1727",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "alexei-petrovich",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Алексей",
+          "surname": "Романов",
+          "patronymic": "Петрович",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "18 февраля 1690",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Преображенское"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "26 июня 1718",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "charlotte-brunswick",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Шарлотта Кристина София",
+          "surname": "Брауншвейг-Вольфенбюттельская",
+          "patronymic": "",
+          "language": "de",
+          "preferred": true
+        },
+        {
+          "kind": "married",
+          "given": "Шарлотта Кристина София",
+          "surname": "Романова",
+          "patronymic": "",
+          "language": "ru",
+          "preferred": false
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "19 августа 1694",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Вольфенбюттель"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "21 октября 1715",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "peter-ii",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Пётр",
+          "surname": "Романов",
+          "patronymic": "Алексеевич",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "12 октября 1715",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "19 января 1730",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        }
+      ]
+    },
+    {
+      "key": "anna-petrovna",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Анна",
+          "surname": "Романова",
+          "patronymic": "Петровна",
+          "language": "ru",
+          "preferred": true
+        },
+        {
+          "kind": "married",
+          "given": "Анна",
+          "surname": "Гольштейн-Готторпская",
+          "patronymic": "Петровна",
+          "language": "ru",
+          "preferred": false
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "27 января 1708",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "4 мая 1728",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Киль"
+        }
+      ]
+    },
+    {
+      "key": "karl-friedrich",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Карл Фридрих",
+          "surname": "Гольштейн-Готторпский",
+          "patronymic": "",
+          "language": "de",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "1700",
+            "calendar": "julian",
+            "precision": "year",
+            "qualifier": "exact"
+          },
+          "place": "Стокгольм"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "1739",
+            "calendar": "julian",
+            "precision": "year",
+            "qualifier": "exact"
+          },
+          "place": "Рольфсхаген"
+        }
+      ]
+    },
+    {
+      "key": "elizabeth",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Елизавета",
+          "surname": "Романова",
+          "patronymic": "Петровна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "18 декабря 1709",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Коломенское"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "25 декабря 1761",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "peter-iii",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Карл Петер Ульрих",
+          "surname": "Гольштейн-Готторпский",
+          "patronymic": "",
+          "language": "de",
+          "preferred": false
+        },
+        {
+          "kind": "religious",
+          "given": "Пётр",
+          "surname": "Романов",
+          "patronymic": "Фёдорович",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "10 февраля 1728",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Киль"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "6 июля 1762",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Ропша"
+        }
+      ]
+    },
+    {
+      "key": "catherine-ii",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "София Августа Фредерика",
+          "surname": "Ангальт-Цербстская",
+          "patronymic": "",
+          "language": "de",
+          "preferred": false
+        },
+        {
+          "kind": "religious",
+          "given": "Екатерина",
+          "surname": "Романова",
+          "patronymic": "Алексеевна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "21 апреля 1729",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Штеттин"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "6 ноября 1796",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "paul-i",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Павел",
+          "surname": "Романов",
+          "patronymic": "Петрович",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "20 сентября 1754",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "12 марта 1801",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "maria-feodorovna-wurttemberg",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "София Доротея Августа Луиза",
+          "surname": "Вюртембергская",
+          "patronymic": "",
+          "language": "de",
+          "preferred": false
+        },
+        {
+          "kind": "religious",
+          "given": "Мария",
+          "surname": "Романова",
+          "patronymic": "Фёдоровна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "14 октября 1759",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Штеттин"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "24 октября 1828",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "alexander-i",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Александр",
+          "surname": "Романов",
+          "patronymic": "Павлович",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "12 декабря 1777",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "19 ноября 1825",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Таганрог"
+        }
+      ]
+    },
+    {
+      "key": "elizabeth-alexeievna",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Луиза Мария Августа",
+          "surname": "Баденская",
+          "patronymic": "",
+          "language": "de",
+          "preferred": false
+        },
+        {
+          "kind": "religious",
+          "given": "Елизавета",
+          "surname": "Романова",
+          "patronymic": "Алексеевна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "13 января 1779",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Карлсруэ"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "4 мая 1826",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Белёв"
+        }
+      ]
+    },
+    {
+      "key": "nicholas-i",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Николай",
+          "surname": "Романов",
+          "patronymic": "Павлович",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "25 июня 1796",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Царское Село"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "18 февраля 1855",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "alexandra-feodorovna-prussia",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Фридерика Луиза Шарлотта Вильгельмина",
+          "surname": "Прусская",
+          "patronymic": "",
+          "language": "de",
+          "preferred": false
+        },
+        {
+          "kind": "religious",
+          "given": "Александра",
+          "surname": "Романова",
+          "patronymic": "Фёдоровна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "2 июля 1798",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Потсдам"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "20 октября 1860",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Царское Село"
+        }
+      ]
+    },
+    {
+      "key": "alexander-ii",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Александр",
+          "surname": "Романов",
+          "patronymic": "Николаевич",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "17 апреля 1818",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Москва"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "1 марта 1881",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "maria-alexandrovna-hessen",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Максимилиана Вильгельмина Августа София Мария",
+          "surname": "Гессенская",
+          "patronymic": "",
+          "language": "de",
+          "preferred": false
+        },
+        {
+          "kind": "religious",
+          "given": "Мария",
+          "surname": "Романова",
+          "patronymic": "Александровна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "27 июля 1824",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Дармштадт"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "22 мая 1880",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        }
+      ]
+    },
+    {
+      "key": "alexander-iii",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Александр",
+          "surname": "Романов",
+          "patronymic": "Александрович",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "26 февраля 1845",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Санкт-Петербург"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "20 октября 1894",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Ливадия"
+        }
+      ]
+    },
+    {
+      "key": "maria-feodorovna-dagmar",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Мария София Фредерика Дагмар",
+          "surname": "Датская",
+          "patronymic": "",
+          "language": "da",
+          "preferred": false
+        },
+        {
+          "kind": "religious",
+          "given": "Мария",
+          "surname": "Романова",
+          "patronymic": "Фёдоровна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "14 ноября 1847",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Копенгаген"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "13 октября 1928",
+            "calendar": "gregorian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Видёре, Дания"
+        }
+      ]
+    },
+    {
+      "key": "nicholas-ii",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Николай",
+          "surname": "Романов",
+          "patronymic": "Александрович",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "6 мая 1868",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Царское Село"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "17 июля 1918",
+            "calendar": "gregorian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Екатеринбург"
+        }
+      ]
+    },
+    {
+      "key": "alexandra-feodorovna-hesse",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Виктория Алиса Елена Луиза Беатриса",
+          "surname": "Гессен-Дармштадтская",
+          "patronymic": "",
+          "language": "de",
+          "preferred": false
+        },
+        {
+          "kind": "religious",
+          "given": "Александра",
+          "surname": "Романова",
+          "patronymic": "Фёдоровна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "25 мая 1872",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Дармштадт"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "17 июля 1918",
+            "calendar": "gregorian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Екатеринбург"
+        }
+      ]
+    },
+    {
+      "key": "olga-nikolaevna",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Ольга",
+          "surname": "Романова",
+          "patronymic": "Николаевна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "3 ноября 1895",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Царское Село"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "17 июля 1918",
+            "calendar": "gregorian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Екатеринбург"
+        }
+      ]
+    },
+    {
+      "key": "tatiana-nikolaevna",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Татьяна",
+          "surname": "Романова",
+          "patronymic": "Николаевна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "29 мая 1897",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Петергоф"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "17 июля 1918",
+            "calendar": "gregorian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Екатеринбург"
+        }
+      ]
+    },
+    {
+      "key": "maria-nikolaevna",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Мария",
+          "surname": "Романова",
+          "patronymic": "Николаевна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "14 июня 1899",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Петергоф"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "17 июля 1918",
+            "calendar": "gregorian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Екатеринбург"
+        }
+      ]
+    },
+    {
+      "key": "anastasia-nikolaevna",
+      "sex": "female",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Анастасия",
+          "surname": "Романова",
+          "patronymic": "Николаевна",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "5 июня 1901",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Петергоф"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "17 июля 1918",
+            "calendar": "gregorian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Екатеринбург"
+        }
+      ]
+    },
+    {
+      "key": "alexei-nikolaevich",
+      "sex": "male",
+      "livingStatus": "deceased",
+      "names": [
+        {
+          "kind": "birth",
+          "given": "Алексей",
+          "surname": "Романов",
+          "patronymic": "Николаевич",
+          "language": "ru",
+          "preferred": true
+        }
+      ],
+      "events": [
+        {
+          "kind": "birth",
+          "date": {
+            "raw": "30 июля 1904",
+            "calendar": "julian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Петергоф"
+        },
+        {
+          "kind": "death",
+          "date": {
+            "raw": "17 июля 1918",
+            "calendar": "gregorian",
+            "precision": "day",
+            "qualifier": "exact"
+          },
+          "place": "Екатеринбург"
+        }
+      ]
+    }
+  ],
+  "unions": [
+    {
+      "key": "michael-eudoxia",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "michael-i",
+        "eudoxia-streshneva"
+      ],
+      "start": {
+        "raw": "1626",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "alexis-maria-miloslavskaya",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "alexis-i",
+        "maria-miloslavskaya"
+      ],
+      "start": {
+        "raw": "1648",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "alexis-natalia-naryshkina",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "alexis-i",
+        "natalia-naryshkina"
+      ],
+      "start": {
+        "raw": "1671",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "ivan-v-praskovia",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "ivan-v",
+        "praskovia-saltykova"
+      ],
+      "start": {
+        "raw": "1684",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "peter-i-evdokia",
+      "kind": "marriage",
+      "status": "divorced",
+      "partners": [
+        "peter-i",
+        "evdokia-lopukhina"
+      ],
+      "start": {
+        "raw": "1689",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "peter-i-catherine",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "peter-i",
+        "catherine-i"
+      ],
+      "start": {
+        "raw": "1712",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "alexei-charlotte",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "alexei-petrovich",
+        "charlotte-brunswick"
+      ],
+      "start": {
+        "raw": "1711",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "anna-karl-friedrich",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "anna-petrovna",
+        "karl-friedrich"
+      ],
+      "start": {
+        "raw": "1725",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "peter-iii-catherine-ii",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "peter-iii",
+        "catherine-ii"
+      ],
+      "start": {
+        "raw": "1745",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "paul-i-maria-feodorovna",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "paul-i",
+        "maria-feodorovna-wurttemberg"
+      ],
+      "start": {
+        "raw": "1776",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "alexander-i-elizabeth",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "alexander-i",
+        "elizabeth-alexeievna"
+      ],
+      "start": {
+        "raw": "1793",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "nicholas-i-alexandra",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "nicholas-i",
+        "alexandra-feodorovna-prussia"
+      ],
+      "start": {
+        "raw": "1817",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "alexander-ii-maria-alexandrovna",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "alexander-ii",
+        "maria-alexandrovna-hessen"
+      ],
+      "start": {
+        "raw": "1841",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "alexander-iii-maria-feodorovna",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "alexander-iii",
+        "maria-feodorovna-dagmar"
+      ],
+      "start": {
+        "raw": "1866",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    },
+    {
+      "key": "nicholas-ii-alexandra",
+      "kind": "marriage",
+      "status": "widowed",
+      "partners": [
+        "nicholas-ii",
+        "alexandra-feodorovna-hesse"
+      ],
+      "start": {
+        "raw": "1894",
+        "calendar": "julian",
+        "precision": "year",
+        "qualifier": "exact"
+      }
+    }
+  ],
+  "links": [
+    {
+      "parent": "michael-i",
+      "child": "alexis-i",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "eudoxia-streshneva",
+      "child": "alexis-i",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexis-i",
+      "child": "feodor-iii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "maria-miloslavskaya",
+      "child": "feodor-iii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexis-i",
+      "child": "ivan-v",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "maria-miloslavskaya",
+      "child": "ivan-v",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexis-i",
+      "child": "peter-i",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "natalia-naryshkina",
+      "child": "peter-i",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "ivan-v",
+      "child": "anna-ioannovna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "praskovia-saltykova",
+      "child": "anna-ioannovna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "ivan-v",
+      "child": "catherine-ivanovna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "praskovia-saltykova",
+      "child": "catherine-ivanovna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "catherine-ivanovna",
+      "child": "anna-leopoldovna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "anna-leopoldovna",
+      "child": "ivan-vi",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "peter-i",
+      "child": "alexei-petrovich",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "evdokia-lopukhina",
+      "child": "alexei-petrovich",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "peter-i",
+      "child": "anna-petrovna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "catherine-i",
+      "child": "anna-petrovna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "peter-i",
+      "child": "elizabeth",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "catherine-i",
+      "child": "elizabeth",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexei-petrovich",
+      "child": "peter-ii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "charlotte-brunswick",
+      "child": "peter-ii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "anna-petrovna",
+      "child": "peter-iii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "karl-friedrich",
+      "child": "peter-iii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "peter-iii",
+      "child": "paul-i",
+      "kind": "social",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "catherine-ii",
+      "child": "paul-i",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "paul-i",
+      "child": "alexander-i",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "maria-feodorovna-wurttemberg",
+      "child": "alexander-i",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "paul-i",
+      "child": "nicholas-i",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "maria-feodorovna-wurttemberg",
+      "child": "nicholas-i",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "nicholas-i",
+      "child": "alexander-ii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexandra-feodorovna-prussia",
+      "child": "alexander-ii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexander-ii",
+      "child": "alexander-iii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "maria-alexandrovna-hessen",
+      "child": "alexander-iii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexander-iii",
+      "child": "nicholas-ii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "maria-feodorovna-dagmar",
+      "child": "nicholas-ii",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "nicholas-ii",
+      "child": "olga-nikolaevna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexandra-feodorovna-hesse",
+      "child": "olga-nikolaevna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "nicholas-ii",
+      "child": "tatiana-nikolaevna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexandra-feodorovna-hesse",
+      "child": "tatiana-nikolaevna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "nicholas-ii",
+      "child": "maria-nikolaevna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexandra-feodorovna-hesse",
+      "child": "maria-nikolaevna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "nicholas-ii",
+      "child": "anastasia-nikolaevna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexandra-feodorovna-hesse",
+      "child": "anastasia-nikolaevna",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "nicholas-ii",
+      "child": "alexei-nikolaevich",
+      "kind": "biological",
+      "certainty": "confirmed"
+    },
+    {
+      "parent": "alexandra-feodorovna-hesse",
+      "child": "alexei-nikolaevich",
+      "kind": "biological",
+      "certainty": "confirmed"
+    }
+  ]
+}
