@@ -12,7 +12,7 @@
 
 Решения владельца от 2026-12-08 (см. [SPEC.md §9](../../SPEC.md), [доску](../../BOARD.md)):
 
-- `TREE_ADMIN` — владелец дерева плюс до **3** администраторов; Editor правит данные, но не удаляет персон и не утверждает merge; Researcher создаёт гипотезы и предложения; Viewer читает и предлагает материалы на модерацию.
+- `TREE_ADMIN` — владелец дерева плюс администраторы, всего **не больше 3** на дерево; Editor правит данные, но не удаляет персон и не утверждает merge; Researcher создаёт гипотезы и предложения; Viewer читает и предлагает материалы на модерацию.
 - Платформенный администратор не получает обычного доступа к содержимому деревьев; аварийный доступ — отдельным механизмом с причиной и аудитом (в этой задаче не реализуется).
 - Пользователь может состоять в нескольких деревьях с разными ролями.
 - Публикация — только умерших с явным одобрением; в этой задаче не затрагивается.
@@ -144,11 +144,12 @@ func (l *Logger) Record(ctx context.Context, e Event) error
 | migrations | `ep/004/migrations` | `wt\004-migrations` | `infrastructure/migrations/00004_identity.sql`, `00005_tree_access.sql` |
 | identity | `ep/004/identity` | `wt\004-identity` | `apps/api/internal/identity/**`, `go.mod`, `go.sum` |
 | trees | `ep/004/trees` | `wt\004-trees` | `apps/api/internal/trees/**`, `apps/api/internal/platform/authz/**` |
-| invitations | `ep/004/invitations` | `wt\004-invitations` | `apps/api/internal/invitations/**`, `apps/api/internal/platform/audit/**` |
-| wiring | `ep/004/wiring` | `wt\004-wiring` | `apps/api/internal/api/**`, `apps/api/cmd/api/main.go` |
+| audit | `ep/004/audit` | `wt\004-audit` | `apps/api/internal/platform/audit/**` (готово, влито) |
+| invitations | `ep/004/invitations` | `wt\004-invitations` | `apps/api/internal/invitations/**` |
+| wiring | `ep/004/wiring` | `wt\004-wiring` | `apps/api/internal/api/**`, `apps/api/cmd/api/main.go`, хук аудита в `apps/api/internal/trees/trees.go` |
 | docs | `ep/004/docs` | `wt\004-docs` | `docs/api/openapi.yaml`, `docs/api/api-design.md`, `README.md`, `BOARD.md` |
 
-Части `migrations`, `identity`, `trees`, `invitations` идут параллельно. `wiring` и `docs` — после них, на их результат.
+Первая волна: `migrations`, `identity`, `trees`, `audit` (влиты). Вторая волна: `invitations` и `wiring` параллельно, `docs` — после wiring. Аудит: `trees.Service` получает необязательный логгер аудита (`SetAudit`), чтобы писать `tree.create`, `member.*` в `security_audit_event`; без логгера сервис работает как раньше.
 
 ## 8. Журнал
 
