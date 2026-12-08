@@ -65,7 +65,7 @@
 | API | `GET /healthz` — `200 {"status":"ok","version":"dev"}` за 5–6 мс; при недоступной БД — `503 {"status":"unavailable","reason":"database"}`, подробности только в логе | 2026-12-08 | `go run ./apps/api/cmd/api`, `curl` |
 | Миграции | `goose` и `cmd/migrate`: три миграции применяются и откатываются на чистой базе, версия 3 → 0 → 3 без ошибок | 2026-12-08 | `goose`, `go run ./apps/api/cmd/migrate` на PostgreSQL 19.0 |
 | База в Compose | `postgis/postgis:19-3.7` объявлена, `docker compose config` проходит; `docker compose up -d postgres` не проверен — нет демона Docker | 2026-12-08 | `docker compose config`, `docker compose up` |
-| Ссылки в документации | 248 относительных ссылок в 80 markdown-файлах, битых 0 | 2026-12-08 | `scripts/check-docs.ps1` |
+| Ссылки в документации | 249 относительных ссылок в 80 markdown-файлах, битых 0 | 2026-12-08 | `scripts/check-docs.ps1` |
 | Техническое задание | v0.3: Markdown в `docs/architecture/`, `.docx` в корне; прошлые редакции в архиве | 2026-12-08 | `docs/VERSIONS.md` |
 | Окружение | Git 2.56.1, Go 1.27.5, Node 24.20.0, npm 11.19.0, Docker CLI 29.10.1 + Compose 5.8.1, goose 3.30.2; Docker Desktop и PowerShell 7 нет | 2026-12-08 | `go version`, `docker --version`, `docs/setup.md` |
 | Прикладной код | каркас API: конфигурация из env и `.env`, `GET /healthz`, пул pgx, встроенные goose-миграции, `cmd/migrate` | 2026-12-08 | `git log`, `go test ./...` |
