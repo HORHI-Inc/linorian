@@ -163,8 +163,13 @@ def convert(source, target):
             continue
 
         if re.match(r'^\d+\.\s', stripped):
-            paragraph = document.add_paragraph(style='List Number')
-            add_inline(paragraph, re.sub(r'^\d+\.\s', '', stripped))
+            # Нумерацию сохраняем текстом: автонумерация Word продолжает счёт
+            # между разными списками документа.
+            paragraph = document.add_paragraph()
+            paragraph.paragraph_format.left_indent = Cm(0.8)
+            paragraph.paragraph_format.first_line_indent = Cm(-0.4)
+            paragraph.paragraph_format.space_after = Pt(2)
+            add_inline(paragraph, stripped)
             index += 1
             continue
 
