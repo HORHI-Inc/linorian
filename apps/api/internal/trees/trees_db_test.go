@@ -2,15 +2,18 @@ package trees_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/audit"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/authz"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/trees"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -55,6 +58,18 @@ func newDBFixture(t *testing.T) *dbFixture {
 func (f *dbFixture) cleanup() {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+
+	// Аудит ссылается на деревья и пользователей: события теста удаляются
+	// первыми, иначе внешние ключи обнулят ссылки после DELETE и найти строки
+	// будет нечем. Событие удаления дерева хранит его идентификатор в subject_id.
+	for _, id := range f.trees {
+		_, _ = f.pool.Exec(ctx,
+			`DELETE FROM security_audit_event WHERE tree_id = $1 OR subject_id = $1::text`, id)
+	}
+	for _, id := range f.users {
+		_, _ = f.pool.Exec(ctx,
+			`DELETE FROM security_audit_event WHERE actor_user_id = $1 OR subject_id = $1::text`, id)
+	}
 
 	for _, id := range f.trees {
 		_, _ = f.pool.Exec(ctx, `DELETE FROM tree WHERE id = $1`, id)
@@ -554,5 +569,154 @@ func TestServiceAdminLimitConcurrentIntegration(t *testing.T) {
 	}
 	if admins != trees.MaxTreeAdmins {
 		t.Errorf("администраторов: получили %d, хотим %d", admins, trees.MaxTreeAdmins)
+	}
+}
+
+// auditRow — строка журнала в виде, удобном для сравнения: отсутствующие
+// идентификаторы приходят пустой строкой, metadata — разобранным JSON.
+type auditRow struct {
+	TreeID      string
+	ActorID     string
+	Action      string
+	SubjectType string
+	SubjectID   string
+	Metadata    map[string]any
+}
+
+// auditRows читает события двух пользователей теста в порядке записи.
+func auditRows(t *testing.T, f *dbFixture, first, second uuid.UUID) []auditRow {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	rows, err := f.pool.Query(ctx, `
+SELECT coalesce(tree_id::text, ''), coalesce(actor_user_id::text, ''),
+       action, subject_type, subject_id, metadata
+FROM security_audit_event
+WHERE actor_user_id = $1 OR actor_user_id = $2
+ORDER BY id`, first, second)
+	if err != nil {
+		t.Fatalf("прочитать журнал аудита: %v", err)
+	}
+	defer rows.Close()
+
+	var events []auditRow
+	for rows.Next() {
+		var (
+			event    auditRow
+			metadata []byte
+		)
+		if err := rows.Scan(&event.TreeID, &event.ActorID, &event.Action,
+			&event.SubjectType, &event.SubjectID, &metadata); err != nil {
+			t.Fatalf("прочитать событие аудита: %v", err)
+		}
+		if err := json.Unmarshal(metadata, &event.Metadata); err != nil {
+			t.Fatalf("metadata события не JSON: %v", err)
+		}
+		events = append(events, event)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("прочитать журнал аудита: %v", err)
+	}
+	return events
+}
+
+// TestServiceAuditIntegration проверяет, что успешные операции попадают в
+// security_audit_event с деревом, актором и объектом, а отказы — нет.
+func TestServiceAuditIntegration(t *testing.T) {
+	f := newDBFixture(t)
+	owner := f.user()
+	member := f.user()
+	f.service.SetAudit(audit.New(f.pool))
+
+	ctx := f.t.Context()
+	tree := f.tree(owner, "Романовы")
+
+	if _, err := f.service.Rename(ctx, owner, tree.ID, "Романовы (новая)"); err != nil {
+		t.Fatalf("Rename: %v", err)
+	}
+	f.addMember(tree.ID, member, authz.RoleViewer)
+	if err := f.service.SetRole(ctx, owner, tree.ID, member, authz.RoleEditor); err != nil {
+		t.Fatalf("SetRole: %v", err)
+	}
+	if err := f.service.RemoveMember(ctx, owner, tree.ID, member); err != nil {
+		t.Fatalf("RemoveMember: %v", err)
+	}
+	if err := f.service.Delete(ctx, owner, tree.ID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+
+	events := auditRows(t, f, owner, member)
+	want := []struct {
+		action      string
+		actor       uuid.UUID
+		subjectType string
+		subjectID   uuid.UUID
+		treeID      string
+		role        string
+	}{
+		{"tree.create", owner, "tree", tree.ID, tree.ID.String(), ""},
+		{"tree.rename", owner, "tree", tree.ID, tree.ID.String(), ""},
+		{"member.add", member, "member", member, tree.ID.String(), "viewer"},
+		{"member.role_change", owner, "member", member, tree.ID.String(), "editor"},
+		{"member.remove", owner, "member", member, tree.ID.String(), ""},
+		// Событие удаления пишется после DELETE: tree_id пуст, дерево — в subject_id.
+		{"tree.delete", owner, "tree", tree.ID, "", ""},
+	}
+	if len(events) != len(want) {
+		t.Fatalf("событий аудита: получили %d, хотим %d: %+v", len(events), len(want), events)
+	}
+	for i, w := range want {
+		got := events[i]
+		if got.Action != w.action {
+			t.Errorf("событие %d: action = %q, хотим %q", i, got.Action, w.action)
+		}
+		if got.ActorID != w.actor.String() {
+			t.Errorf("событие %d (%s): actor = %q, хотим %q", i, got.Action, got.ActorID, w.actor)
+		}
+		if got.SubjectType != w.subjectType || got.SubjectID != w.subjectID.String() {
+			t.Errorf("событие %d (%s): subject = %q/%q, хотим %q/%q",
+				i, got.Action, got.SubjectType, got.SubjectID, w.subjectType, w.subjectID)
+		}
+		if got.TreeID != w.treeID {
+			t.Errorf("событие %d (%s): tree_id = %q, хотим %q", i, got.Action, got.TreeID, w.treeID)
+		}
+		if w.role == "" {
+			continue
+		}
+		if role, _ := got.Metadata["role"].(string); role != w.role {
+			t.Errorf("событие %d (%s): metadata role = %q, хотим %q", i, got.Action, role, w.role)
+		}
+	}
+}
+
+// failingExecer изображает недоступный журнал аудита.
+type failingExecer struct{}
+
+func (failingExecer) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	return pgconn.CommandTag{}, errors.New("журнал аудита недоступен")
+}
+
+// TestServiceAuditFailureDoesNotBreakOperation: сбой записи журнала не отменяет
+// уже выполненную операцию — дерево создаётся, несмотря на ошибку аудита.
+func TestServiceAuditFailureDoesNotBreakOperation(t *testing.T) {
+	f := newDBFixture(t)
+	owner := f.user()
+	f.service.SetAudit(audit.New(failingExecer{}))
+
+	tree, err := f.service.Create(f.t.Context(), owner, "Романовы")
+	if err != nil {
+		t.Fatalf("Create при недоступном журнале: %v", err)
+	}
+	f.trees = append(f.trees, tree.ID)
+
+	var count int
+	if err := f.pool.QueryRow(f.t.Context(),
+		`SELECT count(*) FROM tree WHERE id = $1`, tree.ID).Scan(&count); err != nil {
+		t.Fatalf("проверить дерево: %v", err)
+	}
+	if count != 1 {
+		t.Errorf("дерево после сбоя аудита: найдено %d, хотим 1", count)
 	}
 }

@@ -10,10 +10,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/audit"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/authz"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/httpx"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -57,12 +60,20 @@ type Member struct {
 
 // Service — доменные операции над деревьями и участниками.
 type Service struct {
-	pool *pgxpool.Pool
+	pool  *pgxpool.Pool
+	audit *audit.Logger
 }
 
 // NewService создаёт сервис деревьев поверх пула PostgreSQL.
 func NewService(pool *pgxpool.Pool) *Service {
 	return &Service{pool: pool}
+}
+
+// SetAudit подключает журнал аудита. nil означает «журнала нет»: сервис
+// работает как раньше и ничего не пишет. Метод вызывается один раз при сборке
+// (internal/api) до начала обслуживания запросов; менять логгер на лету нельзя.
+func (s *Service) SetAudit(l *audit.Logger) {
+	s.audit = l
 }
 
 // Create создаёт дерево и делает создателя его владельцем и tree_admin.
@@ -102,6 +113,14 @@ VALUES ($1, $2, $3)`, tree.ID, userID, authz.RoleTreeAdmin)
 	if err := tx.Commit(ctx); err != nil {
 		return Tree{}, fmt.Errorf("trees: зафиксировать создание дерева: %w", err)
 	}
+
+	s.recordAudit(ctx, audit.Event{
+		TreeID:      idPtr(tree.ID),
+		ActorID:     idPtr(userID),
+		Action:      "tree.create",
+		SubjectType: "tree",
+		SubjectID:   tree.ID.String(),
+	})
 	return tree, nil
 }
 
@@ -197,6 +216,14 @@ RETURNING id, name, owner_user_id, visibility`, treeID, name).
 	if err != nil {
 		return Tree{}, fmt.Errorf("trees: переименовать дерево: %w", err)
 	}
+
+	s.recordAudit(ctx, audit.Event{
+		TreeID:      idPtr(tree.ID),
+		ActorID:     idPtr(userID),
+		Action:      "tree.rename",
+		SubjectType: "tree",
+		SubjectID:   tree.ID.String(),
+	})
 	return tree, nil
 }
 
@@ -225,6 +252,17 @@ func (s *Service) Delete(ctx context.Context, userID, treeID uuid.UUID) error {
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
+
+	// Событие пишется после удаления, поэтому tree_id не заполняем: строка
+	// дерева уже удалена, и внешний ключ security_audit_event отклонил бы
+	// ссылку. Идентификатор дерева сохраняется в subject_id — по нему журнал
+	// находит и удалённые деревья.
+	s.recordAudit(ctx, audit.Event{
+		ActorID:     idPtr(userID),
+		Action:      "tree.delete",
+		SubjectType: "tree",
+		SubjectID:   treeID.String(),
+	})
 	return nil
 }
 
@@ -344,6 +382,15 @@ UPDATE tree_member SET role = $3 WHERE tree_id = $1 AND user_id = $2`, treeID, t
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("trees: зафиксировать смену роли: %w", err)
 	}
+
+	s.recordAudit(ctx, audit.Event{
+		TreeID:      idPtr(treeID),
+		ActorID:     idPtr(actorID),
+		Action:      "member.role_change",
+		SubjectType: "member",
+		SubjectID:   targetID.String(),
+		Metadata:    map[string]any{"role": role.String()},
+	})
 	return nil
 }
 
@@ -393,6 +440,14 @@ DELETE FROM tree_member WHERE tree_id = $1 AND user_id = $2`, treeID, targetID)
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("trees: зафиксировать удаление участника: %w", err)
 	}
+
+	s.recordAudit(ctx, audit.Event{
+		TreeID:      idPtr(treeID),
+		ActorID:     idPtr(actorID),
+		Action:      "member.remove",
+		SubjectType: "member",
+		SubjectID:   targetID.String(),
+	})
 	return nil
 }
 
@@ -451,7 +506,42 @@ INSERT INTO tree_member (tree_id, user_id, role) VALUES ($1, $2, $3)`, treeID, u
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("trees: зафиксировать добавление участника: %w", err)
 	}
+
+	// Отдельного актора у AddMember нет: в сценарии приглашения действие
+	// выполняет сам принимающий, поэтому актором считается добавленный
+	// пользователь. Приглашение дополнительно пишет invitation.accept.
+	s.recordAudit(ctx, audit.Event{
+		TreeID:      idPtr(treeID),
+		ActorID:     idPtr(userID),
+		Action:      "member.add",
+		SubjectType: "member",
+		SubjectID:   userID.String(),
+		Metadata:    map[string]any{"role": role.String()},
+	})
 	return nil
+}
+
+// recordAudit пишет событие в журнал аудита, если он подключён. Ошибка записи
+// не отменяет уже выполненное действие: аудит — след операции, а не её часть.
+// Сбой логируется вместе с request ID и дальше работа продолжается.
+func (s *Service) recordAudit(ctx context.Context, e audit.Event) {
+	if s.audit == nil {
+		return
+	}
+	if err := s.audit.Record(ctx, e); err != nil {
+		slog.Default().Error("trees: запись аудита",
+			"action", e.Action,
+			"subject_id", e.SubjectID,
+			"error", err,
+			"request_id", httpx.RequestIDFromContext(ctx),
+		)
+	}
+}
+
+// idPtr возвращает указатель на идентификатор для необязательных полей
+// audit.Event: так nil означает «поля нет», а значение — заполненное поле.
+func idPtr(id uuid.UUID) *uuid.UUID {
+	return &id
 }
 
 // rowQuerier — общий интерфейс пула и транзакции для читающих запросов.
