@@ -1,0 +1,33 @@
+# Контекст сборки API: только то, что нужно go build и embed-миграциям.
+# Секреты, рабочие данные и worktree воркеров в контекст не попадают.
+
+.git
+.gitignore
+.github
+.gitattributes
+
+# секреты и локальная конфигурация
+.env
+.env.*
+!.env.example
+secrets/
+
+# worktree воркеров и локальные данные стенда
+wt/
+data/
+media/
+logs/
+backups/
+exports/
+
+# не нужное для сборки Go-бинарников
+docs/
+tests/
+fixtures/
+db/
+apps/web/
+apps/ai-worker/
+apps/telegram-bot/
+packages/
+scripts/
+*.md

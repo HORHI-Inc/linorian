@@ -4,9 +4,17 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   gate:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -15,6 +23,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache-dependency-path: go.sum
 
       - name: Node
         if: hashFiles('apps/web/package.json') != ''
@@ -32,11 +41,8 @@ jobs:
         shell: pwsh
         run: ./scripts/check-docs.ps1
 
+      # Гейт сам проверяет go vet/test/build, frontend, docker compose config
+      # и ссылки в документации. Отдельных дублей шагов здесь нет.
       - name: Гейт
         shell: pwsh
         run: ./scripts/gate.ps1
-
-      - name: Compose
-        if: hashFiles('compose.yaml') != ''
-        shell: pwsh
-        run: docker compose config --quiet

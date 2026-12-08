@@ -3,7 +3,7 @@
 # Ничего не устанавливает и не качает. Падение = новые поломки.
 #
 #   pwsh -File scripts/gate.ps1
-#   pwsh -File scripts/gate.ps1 -Verbose
+#   pwsh -File scripts/gate.ps1 -SkipDocker
 
 [CmdletBinding()]
 param(
@@ -44,11 +44,10 @@ if (Test-Path -LiteralPath (Join-Path $root 'go.mod')) {
   if (Have 'go') {
     Step 'go vet' { & go vet ./... }
     Step 'go test' { & go test ./... }
-    if (Test-Path -LiteralPath (Join-Path $root 'cmd\api')) {
-      Step 'go build' { & go build ./... }
-    }
+    Step 'go build' { & go build ./... }
   } else {
-    $skips.Add('Go не найден в PATH, backend пропущен')
+    # Молчаливый пропуск backend — это не проверка: go.mod уже есть.
+    $failures.Add('go.mod есть, но Go не найден в PATH — backend не проверен')
   }
 } else {
   $skips.Add('go.mod нет — backend ещё не начат')
@@ -89,7 +88,10 @@ if (-not $SkipDocker) {
     ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
   if ($compose) {
     if (Have 'docker') {
-      Step 'docker compose config' { & docker compose -f $compose config --quiet }
+      # На чистом клоне .env нет; для проверки синтаксиса достаточно примера.
+      $envFile = Join-Path $root '.env'
+      if (-not (Test-Path -LiteralPath $envFile)) { $envFile = Join-Path $root '.env.example' }
+      Step 'docker compose config' { & docker compose --env-file $envFile -f $compose config --quiet }
     } else {
       $skips.Add('docker не найден в PATH, compose пропущен')
     }
