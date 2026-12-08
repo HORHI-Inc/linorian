@@ -3,7 +3,9 @@
 //
 // Роутер — единственное место, где доменные модули встречаются друг с другом:
 // identity отвечает за вход и текущего пользователя, trees — за деревья и
-// участие, платформенные пакеты — за конфигурацию, здоровье, ошибки и аудит.
+// участие, person/family/event — за ядро генеалогии, treeview — за поиск и
+// срез графа, платформенные пакеты — за конфигурацию, здоровье, ошибки,
+// историю изменений и аудит.
 // Сами модули о маршрутах друг друга не знают, поэтому сборка живёт здесь.
 //
 // Публичные маршруты — только те, где сессии ещё нет или она не нужна:
@@ -23,18 +25,26 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
+	"time"
 
+	"github.com/HORHI-Inc/linorian/apps/api/internal/event"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/family"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/identity"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/invitations"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/person"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/audit"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/authz"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/config"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/healthz"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/httpx"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/revision"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/trees"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/treeview"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -46,6 +56,9 @@ const APIPrefix = "/api/v1"
 // различает ситуации по коду, а не по тексту сообщения.
 const (
 	codeUnauthorized = "unauthorized"
+	codeForbidden    = "forbidden"
+	codeNotFound     = "not_found"
+	codeValidation   = "validation_error"
 	codeInternal     = "internal_error"
 )
 
@@ -75,12 +88,22 @@ func NewRouter(deps Deps) (http.Handler, error) {
 
 	identityService := identity.NewService(deps.Pool)
 	treeService := trees.NewService(deps.Pool)
+	history := revision.New(deps.Pool)
 	var auditLogger *audit.Logger
 	if deps.Pool != nil {
 		auditLogger = audit.New(deps.Pool)
 		treeService.SetAudit(auditLogger)
 	}
 	invitationService := invitations.NewService(deps.Pool, treeService, auditLogger)
+
+	// Доменные сервисы M2 собираются и при nil-пуле: конструкторы только
+	// сохраняют зависимости, а в базу ходят обработчики под сессией. Без базы
+	// сессию не проверить, поэтому такие запросы до них не доходят — как и у
+	// trees. История — общий журнал платформы, его же получают три сервиса.
+	personService := person.NewService(deps.Pool, treeService, history)
+	familyService := family.NewService(deps.Pool, treeService, history)
+	eventService := event.NewService(deps.Pool, treeService, history)
+	treeviewService := treeview.NewService(deps.Pool, treeService)
 
 	// nil-пул передаётся healthz как отсутствие зависимости, а не как
 	// типизированный nil внутри интерфейса: иначе healthz принял бы его за
@@ -90,7 +113,22 @@ func NewRouter(deps Deps) (http.Handler, error) {
 		pinger = deps.Pool
 	}
 
-	return newRouter(deps.Cfg, logger, deps.Version, pinger, identityService, treeService, invitationService), nil
+	return newRouter(deps.Cfg, logger, deps.Version, pinger, identityService, treeService,
+		invitationService, personService, familyService, eventService, treeviewService, history), nil
+}
+
+// treeAccess — сервис деревьев для сборки: маршруты деревьев и доменных
+// сущностей плюс проверка роли, нужная истории и графу. trees.ServiceAPI
+// намеренно не расширяется: контракт доменного пакета принадлежит ему.
+type treeAccess interface {
+	trees.ServiceAPI
+	RoleOf(ctx context.Context, userID, treeID uuid.UUID) (authz.Role, error)
+}
+
+// revisionLister — чтение журнала изменений, нужное маршруту истории.
+// Интерфейс объявлен здесь, а не в revision: журналу не нужно знать о HTTP.
+type revisionLister interface {
+	List(ctx context.Context, treeID uuid.UUID, entityType string, entityID uuid.UUID, limit int) ([]revision.Row, error)
 }
 
 // newRouter вешает маршруты поверх готовых сервисов. Отделён от NewRouter,
@@ -102,8 +140,13 @@ func newRouter(
 	version string,
 	pinger healthz.Pinger,
 	auth identity.AuthService,
-	treeService trees.ServiceAPI,
+	treeService treeAccess,
 	invitationService invitations.ServiceAPI,
+	personService person.ServiceAPI,
+	familyService family.ServiceAPI,
+	eventService event.ServiceAPI,
+	treeviewService treeview.ServiceAPI,
+	history revisionLister,
 ) http.Handler {
 	getUser := func(ctx context.Context, token string) (identity.User, error) {
 		return auth.UserByToken(ctx, token)
@@ -130,6 +173,11 @@ func newRouter(
 	protected := http.NewServeMux()
 	trees.NewHandler(treeService).Register(protected, APIPrefix)
 	invitations.NewHandler(invitationService).Register(protected, APIPrefix)
+	person.NewHandler(personService).Register(protected, APIPrefix)
+	family.NewHandler(familyService).Register(protected, APIPrefix)
+	event.NewHandler(eventService).Register(protected, APIPrefix)
+	treeview.NewHandler(treeviewService).Register(protected, APIPrefix)
+	(&revisionsHandler{trees: treeService, history: history, logger: logger}).Register(protected, APIPrefix)
 	mux.Handle(APIPrefix+"/", authMiddleware(protected, getUser))
 
 	return httpx.Chain(mux,
@@ -176,4 +224,128 @@ func authMiddleware(next http.Handler, getUser func(ctx context.Context, token s
 
 		next.ServeHTTP(w, r.WithContext(authz.WithUserID(r.Context(), user.ID)))
 	})
+}
+
+// revisionsHandler — история изменений сущности дерева. Журнал платформенный,
+// поэтому проверку участия делает роутер через trees: чужое дерево
+// неотличимо от несуществующего, а роль ниже участника не читает историю.
+type revisionsHandler struct {
+	trees   treeAccess
+	history revisionLister
+	logger  *slog.Logger
+}
+
+// Register вешает маршрут истории на mux под префиксом prefix. Префикс
+// задаётся без завершающего слэша, например "/api/v1"; пустая строка — корень.
+//
+//	GET {prefix}/trees/{treeId}/revisions?entityType=&entityId=
+func (h *revisionsHandler) Register(mux *http.ServeMux, prefix string) {
+	base := strings.TrimSuffix(prefix, "/")
+	mux.HandleFunc("GET "+base+"/trees/{treeId}/revisions", h.List)
+}
+
+// revisionJSON — строка истории в ответе API. before и after отдаются как
+// есть: это снимки сущности, которые записал доменный сервис.
+type revisionJSON struct {
+	ID         int64           `json:"id"`
+	EntityType string          `json:"entityType"`
+	EntityID   uuid.UUID       `json:"entityId"`
+	Action     string          `json:"action"`
+	Before     json.RawMessage `json:"before"`
+	After      json.RawMessage `json:"after"`
+	CreatedAt  time.Time       `json:"createdAt"`
+	ActorID    *uuid.UUID      `json:"actorId"`
+}
+
+type revisionListJSON struct {
+	Revisions []revisionJSON `json:"revisions"`
+}
+
+// List обрабатывает GET /trees/{treeId}/revisions. Оба параметра запроса
+// обязательны: история читается для конкретной сущности, а не для дерева
+// целиком.
+func (h *revisionsHandler) List(w http.ResponseWriter, r *http.Request) {
+	userID, ok := authz.UserIDFrom(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, codeUnauthorized, "требуется аутентификация")
+		return
+	}
+
+	treeID, err := uuid.Parse(strings.TrimSpace(r.PathValue("treeId")))
+	if err != nil || treeID == uuid.Nil {
+		httpx.WriteError(w, http.StatusBadRequest, codeValidation, "некорректный идентификатор дерева")
+		return
+	}
+
+	query := r.URL.Query()
+	entityType := strings.TrimSpace(query.Get("entityType"))
+	if entityType == "" {
+		httpx.WriteError(w, http.StatusBadRequest, codeValidation, "параметр entityType обязателен")
+		return
+	}
+	entityID, err := uuid.Parse(strings.TrimSpace(query.Get("entityId")))
+	if err != nil || entityID == uuid.Nil {
+		httpx.WriteError(w, http.StatusBadRequest, codeValidation, "параметр entityId должен быть UUID")
+		return
+	}
+
+	role, err := h.trees.RoleOf(r.Context(), userID, treeID)
+	if err != nil {
+		switch {
+		case errors.Is(err, trees.ErrNotFound):
+			httpx.WriteError(w, http.StatusNotFound, codeNotFound, "дерево не найдено")
+		case errors.Is(err, trees.ErrValidation):
+			httpx.WriteError(w, http.StatusBadRequest, codeValidation, "некорректный идентификатор дерева")
+		default:
+			h.logInternal(r, "проверить участие для истории", err)
+			httpx.WriteError(w, http.StatusInternalServerError, codeInternal, "внутренняя ошибка сервера")
+		}
+		return
+	}
+	if !authz.Can(role, authz.ActionTreeRead) {
+		httpx.WriteError(w, http.StatusForbidden, codeForbidden, "недостаточно прав")
+		return
+	}
+
+	if h.history == nil {
+		h.logInternal(r, "журнал истории не подключён", errors.New("history == nil"))
+		httpx.WriteError(w, http.StatusInternalServerError, codeInternal, "внутренняя ошибка сервера")
+		return
+	}
+	rows, err := h.history.List(r.Context(), treeID, entityType, entityID, 0)
+	if err != nil {
+		h.logInternal(r, "прочитать историю", err)
+		httpx.WriteError(w, http.StatusInternalServerError, codeInternal, "внутренняя ошибка сервера")
+		return
+	}
+
+	body := revisionListJSON{Revisions: make([]revisionJSON, 0, len(rows))}
+	for _, row := range rows {
+		body.Revisions = append(body.Revisions, revisionJSON{
+			ID:         row.ID,
+			EntityType: row.EntityType,
+			EntityID:   row.EntityID,
+			Action:     row.Action,
+			Before:     row.Before,
+			After:      row.After,
+			CreatedAt:  row.CreatedAt,
+			ActorID:    row.ActorID,
+		})
+	}
+	httpx.WriteJSON(w, http.StatusOK, body)
+}
+
+// logInternal пишет сбой истории в лог с request ID, не раскрывая детали
+// клиенту.
+func (h *revisionsHandler) logInternal(r *http.Request, what string, err error) {
+	logger := h.logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	logger.Error("api: история изменений: "+what,
+		"error", err,
+		"method", r.Method,
+		"path", r.URL.Path,
+		"request_id", httpx.RequestIDFromContext(r.Context()),
+	)
 }

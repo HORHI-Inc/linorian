@@ -12,12 +12,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/HORHI-Inc/linorian/apps/api/internal/event"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/family"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/identity"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/invitations"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/person"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/authz"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/config"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/httpx"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/revision"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/trees"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/treeview"
 	"github.com/google/uuid"
 )
 
@@ -59,9 +64,11 @@ func (f *fakeAuth) RevokeSession(context.Context, string) error {
 	return errFakeUnexpected
 }
 
-// fakeTrees реализует trees.ServiceAPI; для маршрутизации достаточно ListForUser.
+// fakeTrees реализует treeAccess; для маршрутизации достаточно ListForUser,
+// для истории — RoleOf.
 type fakeTrees struct {
-	listFn func(ctx context.Context, userID uuid.UUID) ([]trees.Tree, error)
+	listFn   func(ctx context.Context, userID uuid.UUID) ([]trees.Tree, error)
+	roleOfFn func(ctx context.Context, userID, treeID uuid.UUID) (authz.Role, error)
 }
 
 func (f *fakeTrees) Create(context.Context, uuid.UUID, string) (trees.Tree, error) {
@@ -99,6 +106,196 @@ func (f *fakeTrees) RemoveMember(context.Context, uuid.UUID, uuid.UUID, uuid.UUI
 	return errFakeUnexpected
 }
 
+func (f *fakeTrees) RoleOf(ctx context.Context, userID, treeID uuid.UUID) (authz.Role, error) {
+	if f.roleOfFn != nil {
+		return f.roleOfFn(ctx, userID, treeID)
+	}
+	return "", errFakeUnexpected
+}
+
+// fakePersons реализует person.ServiceAPI. Чтения по умолчанию пустые, чтобы
+// проверять само монтирование маршрутов; записи без настройки — неожиданный
+// вызов.
+type fakePersons struct {
+	listFn  func(ctx context.Context, userID, treeID uuid.UUID, limit, offset int) ([]person.Person, error)
+	getFn   func(ctx context.Context, userID, personID uuid.UUID) (person.Person, error)
+	namesFn func(ctx context.Context, userID, personID uuid.UUID) ([]person.Name, error)
+}
+
+func (f *fakePersons) Create(context.Context, uuid.UUID, uuid.UUID, person.CreateInput) (person.Person, error) {
+	return person.Person{}, errFakeUnexpected
+}
+
+func (f *fakePersons) Get(ctx context.Context, userID, personID uuid.UUID) (person.Person, error) {
+	if f.getFn != nil {
+		return f.getFn(ctx, userID, personID)
+	}
+	return person.Person{}, nil
+}
+
+func (f *fakePersons) List(ctx context.Context, userID, treeID uuid.UUID, limit, offset int) ([]person.Person, error) {
+	if f.listFn != nil {
+		return f.listFn(ctx, userID, treeID, limit, offset)
+	}
+	return nil, nil
+}
+
+func (f *fakePersons) Update(context.Context, uuid.UUID, uuid.UUID, person.UpdatePatch) (person.Person, error) {
+	return person.Person{}, errFakeUnexpected
+}
+
+func (f *fakePersons) Delete(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakePersons) AddName(context.Context, uuid.UUID, uuid.UUID, person.NameInput) (person.Name, error) {
+	return person.Name{}, errFakeUnexpected
+}
+
+func (f *fakePersons) Names(ctx context.Context, userID, personID uuid.UUID) ([]person.Name, error) {
+	if f.namesFn != nil {
+		return f.namesFn(ctx, userID, personID)
+	}
+	return nil, nil
+}
+
+func (f *fakePersons) UpdateName(context.Context, uuid.UUID, uuid.UUID, person.NameInput) (person.Name, error) {
+	return person.Name{}, errFakeUnexpected
+}
+
+func (f *fakePersons) DeleteName(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+// fakeFamily реализует family.ServiceAPI; чтения по умолчанию пустые.
+type fakeFamily struct {
+	listUnionsFn func(ctx context.Context, userID, treeID uuid.UUID) ([]family.Union, error)
+	listLinksFn  func(ctx context.Context, userID, treeID uuid.UUID) ([]family.Link, error)
+	getUnionFn   func(ctx context.Context, userID, unionID uuid.UUID) (family.Union, []family.Partner, error)
+}
+
+func (f *fakeFamily) CreateUnion(context.Context, uuid.UUID, uuid.UUID, family.UnionInput, []family.PartnerInput) (family.Union, error) {
+	return family.Union{}, errFakeUnexpected
+}
+
+func (f *fakeFamily) GetUnion(ctx context.Context, userID, unionID uuid.UUID) (family.Union, []family.Partner, error) {
+	if f.getUnionFn != nil {
+		return f.getUnionFn(ctx, userID, unionID)
+	}
+	return family.Union{}, nil, nil
+}
+
+func (f *fakeFamily) UpdateUnion(context.Context, uuid.UUID, uuid.UUID, family.UnionInput) (family.Union, error) {
+	return family.Union{}, errFakeUnexpected
+}
+
+func (f *fakeFamily) DeleteUnion(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakeFamily) ListUnions(ctx context.Context, userID, treeID uuid.UUID) ([]family.Union, error) {
+	if f.listUnionsFn != nil {
+		return f.listUnionsFn(ctx, userID, treeID)
+	}
+	return nil, nil
+}
+
+func (f *fakeFamily) AddPartner(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakeFamily) RemovePartner(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakeFamily) CreateLink(context.Context, uuid.UUID, uuid.UUID, family.LinkInput) (family.Link, error) {
+	return family.Link{}, errFakeUnexpected
+}
+
+func (f *fakeFamily) ListLinks(ctx context.Context, userID, treeID uuid.UUID) ([]family.Link, error) {
+	if f.listLinksFn != nil {
+		return f.listLinksFn(ctx, userID, treeID)
+	}
+	return nil, nil
+}
+
+func (f *fakeFamily) DeleteLink(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+// fakeEvents реализует event.ServiceAPI; чтения по умолчанию пустые.
+type fakeEvents struct {
+	listFn func(ctx context.Context, userID, treeID uuid.UUID, kind string, limit, offset int) ([]event.Event, error)
+	getFn  func(ctx context.Context, userID, eventID uuid.UUID) (event.Event, []event.Participant, error)
+}
+
+func (f *fakeEvents) Create(context.Context, uuid.UUID, uuid.UUID, event.EventInput, []event.ParticipantInput) (event.Event, error) {
+	return event.Event{}, errFakeUnexpected
+}
+
+func (f *fakeEvents) Get(ctx context.Context, userID, eventID uuid.UUID) (event.Event, []event.Participant, error) {
+	if f.getFn != nil {
+		return f.getFn(ctx, userID, eventID)
+	}
+	return event.Event{}, nil, nil
+}
+
+func (f *fakeEvents) List(ctx context.Context, userID, treeID uuid.UUID, kind string, limit, offset int) ([]event.Event, error) {
+	if f.listFn != nil {
+		return f.listFn(ctx, userID, treeID, kind, limit, offset)
+	}
+	return nil, nil
+}
+
+func (f *fakeEvents) Update(context.Context, uuid.UUID, uuid.UUID, event.EventInput) (event.Event, error) {
+	return event.Event{}, errFakeUnexpected
+}
+
+func (f *fakeEvents) Delete(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakeEvents) AddParticipant(context.Context, uuid.UUID, uuid.UUID, event.ParticipantInput) (event.Participant, error) {
+	return event.Participant{}, errFakeUnexpected
+}
+
+func (f *fakeEvents) RemoveParticipant(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) error {
+	return errFakeUnexpected
+}
+
+// fakeRevisions реализует revisionLister: строки истории для маршрута.
+type fakeRevisions struct {
+	listFn func(ctx context.Context, treeID uuid.UUID, entityType string, entityID uuid.UUID, limit int) ([]revision.Row, error)
+}
+
+func (f *fakeRevisions) List(ctx context.Context, treeID uuid.UUID, entityType string, entityID uuid.UUID, limit int) ([]revision.Row, error) {
+	if f.listFn != nil {
+		return f.listFn(ctx, treeID, entityType, entityID, limit)
+	}
+	return nil, errFakeUnexpected
+}
+
+// fakeTreeview реализует treeview.ServiceAPI; пустые результаты достаточны,
+// чтобы проверить монтирование поиска и графа.
+type fakeTreeview struct {
+	searchFn func(ctx context.Context, userID, treeID uuid.UUID, query string, limit int) ([]treeview.Hit, error)
+	graphFn  func(ctx context.Context, userID, treeID, centerID uuid.UUID, ancestorDepth, descendantDepth int) (treeview.Graph, error)
+}
+
+func (f *fakeTreeview) Search(ctx context.Context, userID, treeID uuid.UUID, query string, limit int) ([]treeview.Hit, error) {
+	if f.searchFn != nil {
+		return f.searchFn(ctx, userID, treeID, query, limit)
+	}
+	return nil, nil
+}
+
+func (f *fakeTreeview) Graph(ctx context.Context, userID, treeID, centerID uuid.UUID, ancestorDepth, descendantDepth int) (treeview.Graph, error) {
+	if f.graphFn != nil {
+		return f.graphFn(ctx, userID, treeID, centerID, ancestorDepth, descendantDepth)
+	}
+	return treeview.Graph{}, nil
+}
+
 // fakeInvitations реализует invitations.ServiceAPI; для маршрутизации
 // достаточно того, что методы существуют.
 type fakeInvitations struct{}
@@ -132,8 +329,42 @@ func testConfig() *config.Config {
 	return &config.Config{Env: "test", Port: 8080}
 }
 
-func newTestRouter(auth identity.AuthService, treeService trees.ServiceAPI) http.Handler {
-	return newRouter(testConfig(), quietLogger(), "test-version", nil, auth, treeService, &fakeInvitations{})
+// testServices — фейковые сервисы для сборки роутера без PostgreSQL.
+type testServices struct {
+	auth        identity.AuthService
+	trees       treeAccess
+	invitations invitations.ServiceAPI
+	persons     person.ServiceAPI
+	family      family.ServiceAPI
+	events      event.ServiceAPI
+	treeview    treeview.ServiceAPI
+	history     revisionLister
+}
+
+func newTestRouter(s testServices) http.Handler {
+	if s.trees == nil {
+		s.trees = &fakeTrees{}
+	}
+	if s.invitations == nil {
+		s.invitations = &fakeInvitations{}
+	}
+	if s.persons == nil {
+		s.persons = &fakePersons{}
+	}
+	if s.family == nil {
+		s.family = &fakeFamily{}
+	}
+	if s.events == nil {
+		s.events = &fakeEvents{}
+	}
+	if s.treeview == nil {
+		s.treeview = &fakeTreeview{}
+	}
+	if s.history == nil {
+		s.history = &fakeRevisions{}
+	}
+	return newRouter(testConfig(), quietLogger(), "test-version", nil, s.auth, s.trees,
+		s.invitations, s.persons, s.family, s.events, s.treeview, s.history)
 }
 
 func perform(handler http.Handler, req *http.Request) *httptest.ResponseRecorder {
@@ -196,7 +427,7 @@ func TestHealthzDegraded(t *testing.T) {
 	handler := newRouter(
 		testConfig(), quietLogger(), "test-version",
 		pingerFunc(func(context.Context) error { return errors.New("нет соединения") }),
-		&fakeAuth{}, &fakeTrees{}, &fakeInvitations{},
+		&fakeAuth{}, &fakeTrees{}, &fakeInvitations{}, &fakePersons{}, &fakeFamily{}, &fakeEvents{}, &fakeTreeview{}, &fakeRevisions{},
 	)
 
 	rec := perform(handler, httptest.NewRequest(http.MethodGet, "/healthz", nil))
@@ -227,6 +458,9 @@ func TestProtectedRoutesRequireSession(t *testing.T) {
 	}
 
 	treeID := uuid.New()
+	personID := uuid.New()
+	unionID := uuid.New()
+	eventID := uuid.New()
 	tests := []struct {
 		method string
 		path   string
@@ -237,6 +471,39 @@ func TestProtectedRoutesRequireSession(t *testing.T) {
 		{http.MethodPatch, "/api/v1/trees/" + treeID.String()},
 		{http.MethodDelete, "/api/v1/trees/" + treeID.String()},
 		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/members"},
+		// Ядро генеалогии M2: персоны и имена.
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/persons"},
+		{http.MethodPost, "/api/v1/trees/" + treeID.String() + "/persons"},
+		{http.MethodGet, "/api/v1/persons/" + personID.String()},
+		{http.MethodPatch, "/api/v1/persons/" + personID.String()},
+		{http.MethodDelete, "/api/v1/persons/" + personID.String()},
+		{http.MethodGet, "/api/v1/persons/" + personID.String() + "/names"},
+		{http.MethodPost, "/api/v1/persons/" + personID.String() + "/names"},
+		{http.MethodPatch, "/api/v1/names/" + personID.String()},
+		{http.MethodDelete, "/api/v1/names/" + personID.String()},
+		// Семья: союзы, партнёры и связи родитель–ребёнок.
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/family-unions"},
+		{http.MethodPost, "/api/v1/trees/" + treeID.String() + "/family-unions"},
+		{http.MethodGet, "/api/v1/family-unions/" + unionID.String()},
+		{http.MethodPatch, "/api/v1/family-unions/" + unionID.String()},
+		{http.MethodDelete, "/api/v1/family-unions/" + unionID.String()},
+		{http.MethodPost, "/api/v1/family-unions/" + unionID.String() + "/partners"},
+		{http.MethodDelete, "/api/v1/family-unions/" + unionID.String() + "/partners/" + personID.String()},
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/parent-child-links"},
+		{http.MethodPost, "/api/v1/trees/" + treeID.String() + "/parent-child-links"},
+		{http.MethodDelete, "/api/v1/parent-child-links/" + personID.String()},
+		// События и участники.
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/events"},
+		{http.MethodPost, "/api/v1/trees/" + treeID.String() + "/events"},
+		{http.MethodGet, "/api/v1/events/" + eventID.String()},
+		{http.MethodPatch, "/api/v1/events/" + eventID.String()},
+		{http.MethodDelete, "/api/v1/events/" + eventID.String()},
+		{http.MethodPost, "/api/v1/events/" + eventID.String() + "/participants"},
+		{http.MethodDelete, "/api/v1/events/" + eventID.String() + "/participants"},
+		// Поиск, граф и история изменений.
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/search?q=иван"},
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/graph?centerPersonId=" + personID.String()},
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/revisions?entityType=person&entityId=" + personID.String()},
 		{http.MethodGet, "/api/v1/users/me"},
 		{http.MethodGet, "/api/v1/unknown"},
 	}
@@ -448,7 +715,7 @@ func TestAuthenticatedTreesRoute(t *testing.T) {
 		return identity.User{ID: userID, Email: "ivan@example.com"}, nil
 	}}
 
-	handler := newTestRouter(auth, treeService)
+	handler := newTestRouter(testServices{auth: auth, trees: treeService})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/trees", nil)
 	req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "session-token-value"})
@@ -503,7 +770,8 @@ func TestLoginCookieFlags(t *testing.T) {
 		t.Run(tt.env, func(t *testing.T) {
 			t.Parallel()
 
-			handler := newRouter(&config.Config{Env: tt.env}, quietLogger(), "test-version", nil, newAuth(), &fakeTrees{}, &fakeInvitations{})
+			handler := newRouter(&config.Config{Env: tt.env}, quietLogger(), "test-version", nil, newAuth(),
+				&fakeTrees{}, &fakeInvitations{}, &fakePersons{}, &fakeFamily{}, &fakeEvents{}, &fakeTreeview{}, &fakeRevisions{})
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login",
 				strings.NewReader(`{"email":"ivan@example.com","password":"correct horse battery staple"}`))
 			req.Header.Set("Content-Type", "application/json")
@@ -550,7 +818,7 @@ func TestAuthenticatedMeRoute(t *testing.T) {
 		return user, nil
 	}}
 
-	handler := newTestRouter(auth, &fakeTrees{})
+	handler := newTestRouter(testServices{auth: auth})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/users/me", nil)
 	req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "session-token-value"})
@@ -578,7 +846,7 @@ func TestInvitationsRoutesMounted(t *testing.T) {
 	auth := &fakeAuth{userByTokenFn: func(context.Context, string) (identity.User, error) {
 		return identity.User{ID: userID}, nil
 	}}
-	handler := newTestRouter(auth, &fakeTrees{})
+	handler := newTestRouter(testServices{auth: auth})
 
 	treeID := uuid.New()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/trees/"+treeID.String()+"/invitations", http.NoBody)
@@ -590,4 +858,238 @@ func TestInvitationsRoutesMounted(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusBadRequest, rec.Body.String())
 	}
+}
+
+// TestM2RoutesMounted проверяет, что доменные маршруты M2 смонтированы под
+// защищённой частью: с действующей сессией их обрабатывает доменный handler, а
+// не 404 запасного маршрута. Без смонтированного обработчика запрос всё равно
+// получил бы 401 от middleware — поэтому проверка идёт с сессией.
+func TestM2RoutesMounted(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.New()
+	treeID := uuid.New()
+	personID := uuid.New()
+	auth := &fakeAuth{userByTokenFn: func(context.Context, string) (identity.User, error) {
+		return identity.User{ID: userID}, nil
+	}}
+	handler := newTestRouter(testServices{
+		auth: auth,
+		trees: &fakeTrees{roleOfFn: func(context.Context, uuid.UUID, uuid.UUID) (authz.Role, error) {
+			return authz.RoleViewer, nil
+		}},
+		history: &fakeRevisions{listFn: func(context.Context, uuid.UUID, string, uuid.UUID, int) ([]revision.Row, error) {
+			return nil, nil
+		}},
+	})
+
+	paths := []string{
+		"/api/v1/trees/" + treeID.String() + "/persons",
+		"/api/v1/trees/" + treeID.String() + "/family-unions",
+		"/api/v1/trees/" + treeID.String() + "/parent-child-links",
+		"/api/v1/trees/" + treeID.String() + "/events",
+		"/api/v1/trees/" + treeID.String() + "/search?q=иван",
+		"/api/v1/trees/" + treeID.String() + "/graph?centerPersonId=" + personID.String(),
+		"/api/v1/trees/" + treeID.String() + "/revisions?entityType=person&entityId=" + personID.String(),
+	}
+	for _, path := range paths {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "session-token-value"})
+			rec := perform(handler, req)
+
+			if rec.Code == http.StatusNotFound {
+				t.Fatalf("маршрут не смонтирован: 404 (тело: %s)", rec.Body)
+			}
+			if rec.Code != http.StatusOK {
+				t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusOK, rec.Body)
+			}
+		})
+	}
+}
+
+// TestRevisionsRoute проверяет историю изменений: участие в дереве через
+// trees.RoleOf, чтение журнала и форму ответа.
+func TestRevisionsRoute(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.New()
+	treeID := uuid.New()
+	personID := uuid.New()
+	createdAt := time.Date(2026, 12, 9, 10, 30, 0, 0, time.UTC)
+
+	rows := []revision.Row{
+		{
+			ID:         2,
+			TreeID:     treeID,
+			ActorID:    &userID,
+			EntityType: "person",
+			EntityID:   personID,
+			Action:     revision.ActionUpdate,
+			Before:     json.RawMessage(`{"sex":"male"}`),
+			After:      json.RawMessage(`{"sex":"female"}`),
+			CreatedAt:  createdAt,
+		},
+		{
+			ID:         1,
+			TreeID:     treeID,
+			EntityType: "person",
+			EntityID:   personID,
+			Action:     revision.ActionCreate,
+			Before:     json.RawMessage(`null`),
+			After:      json.RawMessage(`{"sex":"male"}`),
+			CreatedAt:  createdAt.Add(-time.Hour),
+		},
+	}
+
+	var (
+		roleUserID, roleTreeID uuid.UUID
+		gotEntityType          string
+		gotEntityID            uuid.UUID
+		gotHistoryTree         uuid.UUID
+	)
+	auth := &fakeAuth{userByTokenFn: func(context.Context, string) (identity.User, error) {
+		return identity.User{ID: userID}, nil
+	}}
+	handler := newTestRouter(testServices{
+		auth: auth,
+		trees: &fakeTrees{roleOfFn: func(_ context.Context, userID, treeID uuid.UUID) (authz.Role, error) {
+			roleUserID, roleTreeID = userID, treeID
+			return authz.RoleViewer, nil
+		}},
+		history: &fakeRevisions{listFn: func(_ context.Context, treeID uuid.UUID, entityType string, entityID uuid.UUID, _ int) ([]revision.Row, error) {
+			gotHistoryTree, gotEntityType, gotEntityID = treeID, entityType, entityID
+			return rows, nil
+		}},
+	})
+
+	req := httptest.NewRequest(http.MethodGet,
+		"/api/v1/trees/"+treeID.String()+"/revisions?entityType=person&entityId="+personID.String(), nil)
+	req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "session-token-value"})
+	rec := perform(handler, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusOK, rec.Body)
+	}
+	if roleUserID != userID || roleTreeID != treeID {
+		t.Errorf("RoleOf: получили user=%v tree=%v, хотим user=%v tree=%v", roleUserID, roleTreeID, userID, treeID)
+	}
+	if gotHistoryTree != treeID || gotEntityType != "person" || gotEntityID != personID {
+		t.Errorf("List: получили tree=%v type=%q id=%v", gotHistoryTree, gotEntityType, gotEntityID)
+	}
+
+	var body struct {
+		Revisions []struct {
+			ID         int64           `json:"id"`
+			EntityType string          `json:"entityType"`
+			EntityID   uuid.UUID       `json:"entityId"`
+			Action     string          `json:"action"`
+			Before     json.RawMessage `json:"before"`
+			After      json.RawMessage `json:"after"`
+			CreatedAt  time.Time       `json:"createdAt"`
+			ActorID    *uuid.UUID      `json:"actorId"`
+		} `json:"revisions"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("ответ не JSON: %v; тело: %q", err, rec.Body.String())
+	}
+	if len(body.Revisions) != 2 {
+		t.Fatalf("строк истории: получили %d, хотим 2; тело: %s", len(body.Revisions), rec.Body)
+	}
+	first := body.Revisions[0]
+	if first.ID != 2 || first.EntityType != "person" || first.EntityID != personID ||
+		first.Action != revision.ActionUpdate || first.ActorID == nil || *first.ActorID != userID ||
+		!first.CreatedAt.Equal(createdAt) {
+		t.Errorf("первая строка истории: %+v", first)
+	}
+	if string(first.Before) != `{"sex":"male"}` || string(first.After) != `{"sex":"female"}` {
+		t.Errorf("before/after: %s / %s", first.Before, first.After)
+	}
+	if body.Revisions[1].ActorID != nil {
+		t.Errorf("actorId без актора должен быть null: %+v", body.Revisions[1])
+	}
+
+	t.Run("параметры обязательны", func(t *testing.T) {
+		t.Parallel()
+
+		for _, path := range []string{
+			"/api/v1/trees/" + treeID.String() + "/revisions",
+			"/api/v1/trees/" + treeID.String() + "/revisions?entityType=person",
+			"/api/v1/trees/" + treeID.String() + "/revisions?entityType=person&entityId=не-uuid",
+		} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "session-token-value"})
+			rec := perform(handler, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("%s: статус %d, хотим %d (тело: %s)", path, rec.Code, http.StatusBadRequest, rec.Body)
+			}
+			if got := decodeErrorBody(t, rec).Error.Code; got != codeValidation {
+				t.Errorf("%s: код ошибки %q, хотим %q", path, got, codeValidation)
+			}
+		}
+	})
+}
+
+// TestRevisionsRouteAccess проверяет границы доступа истории: чужое дерево —
+// 404 (существование не раскрывается), сбой журнала — 500 без подробностей.
+func TestRevisionsRouteAccess(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.New()
+	treeID := uuid.New()
+	entityID := uuid.New()
+	auth := &fakeAuth{userByTokenFn: func(context.Context, string) (identity.User, error) {
+		return identity.User{ID: userID}, nil
+	}}
+	path := "/api/v1/trees/" + treeID.String() + "/revisions?entityType=person&entityId=" + entityID.String()
+
+	newRequest := func() *http.Request {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "session-token-value"})
+		return req
+	}
+
+	t.Run("чужое дерево", func(t *testing.T) {
+		t.Parallel()
+
+		handler := newTestRouter(testServices{
+			auth: auth,
+			trees: &fakeTrees{roleOfFn: func(context.Context, uuid.UUID, uuid.UUID) (authz.Role, error) {
+				return "", trees.ErrNotFound
+			}},
+		})
+		rec := perform(handler, newRequest())
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusNotFound, rec.Body)
+		}
+		if got := decodeErrorBody(t, rec).Error.Code; got != codeNotFound {
+			t.Errorf("код ошибки: получили %q, хотим %q", got, codeNotFound)
+		}
+	})
+
+	t.Run("сбой журнала", func(t *testing.T) {
+		t.Parallel()
+
+		handler := newTestRouter(testServices{
+			auth: auth,
+			trees: &fakeTrees{roleOfFn: func(context.Context, uuid.UUID, uuid.UUID) (authz.Role, error) {
+				return authz.RoleEditor, nil
+			}},
+			history: &fakeRevisions{listFn: func(context.Context, uuid.UUID, string, uuid.UUID, int) ([]revision.Row, error) {
+				return nil, errors.New("dial tcp 127.0.0.1:5432: connection refused")
+			}},
+		})
+		rec := perform(handler, newRequest())
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusInternalServerError, rec.Body)
+		}
+		if got := decodeErrorBody(t, rec).Error.Code; got != codeInternal {
+			t.Errorf("код ошибки: получили %q, хотим %q", got, codeInternal)
+		}
+		if strings.Contains(rec.Body.String(), "127.0.0.1") {
+			t.Errorf("ответ раскрывает адрес базы: %s", rec.Body)
+		}
+	})
 }
