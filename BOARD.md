@@ -44,7 +44,6 @@
 
 | ID | Задача | Спека | Ветка | Воркер | Попытка |
 |---|---|---|---|---|---|
-| EP-004 | Личность, деревья и доступ (M1) | [EP-004](docs/specs/EP-004-access-and-trees.md) | `ep/004/*` | влиты: migrations, audit, identity, trees; в работе: invitations, wiring | 1/3 |
 
 ## Приёмка
 
@@ -67,13 +66,13 @@
 |---|---|---|---|
 | Git-репозиторий | GitHub `HORHI-Inc/linorian` (приватный), ветка `main`, remote `origin` по SSH | 2026-12-08 | `git remote -v`, `gh repo view` |
 | Гейт | зелёный на `main`: `go vet`, `go test`, `go build`, `docker compose config`, `docs links`; пропущен только фронтенд (нет `apps/web/package.json`) | 2026-12-08 | `scripts\gate.cmd` с полным PATH |
-| Тесты backend | 4 теста `/healthz` (ok, 503, таймаут, 405) и 7 верхнеуровневых тестов конфигурации, включая табличные | 2026-12-08 | `go test ./...` |
-| API | `GET /healthz` — `200 {"status":"ok","version":"dev"}` за 5–6 мс; при недоступной БД — `503 {"status":"unavailable","reason":"database"}`, подробности только в логе | 2026-12-08 | `go run ./apps/api/cmd/api`, `curl` |
-| Миграции | `goose` и `cmd/migrate`: три миграции применяются и откатываются на чистой базе, версия 3 → 0 → 3 без ошибок | 2026-12-08 | `goose`, `go run ./apps/api/cmd/migrate` на PostgreSQL 19.0 |
+| Тесты backend | 136 тестов: 106 проходят без базы, 29 интеграционных пропускаются без `DATABASE_URL`, 0 падений; с временной PostgreSQL 19 проходят все | 2026-12-08 | `go test ./...`, `DATABASE_URL=… go test ./...` |
+| API | `/healthz`, `/api/v1/auth/*`, `/users/me`, деревья, участники и приглашения смонтированы в одном роутере; без сессии защищённые маршруты отвечают 401 | 2026-12-08 | `go test ./apps/api/internal/api`, `go run ./apps/api/cmd/api` |
+| Миграции | Пять миграций: up до версии 5, down до 0 и снова up без ошибок; сессии, приглашения, неизменяемый аудит, роли | 2026-12-08 | `go run ./apps/api/cmd/migrate` на PostgreSQL 19.0 |
 | База в Compose | `postgis/postgis:19-3.7` объявлена, `docker compose config` проходит; `docker compose up -d postgres` не проверен — нет демона Docker | 2026-12-08 | `docker compose config`, `docker compose up` |
-| Ссылки в документации | 249 относительных ссылок в 80 markdown-файлах, битых 0 | 2026-12-08 | `scripts/check-docs.ps1` |
+| Ссылки в документации | 272 относительные ссылки в 84 markdown-файлах, битых 0 | 2026-12-08 | `scripts/check-docs.ps1` |
 | Техническое задание | v0.3: Markdown в `docs/architecture/`, `.docx` в корне; прошлые редакции в архиве | 2026-12-08 | `docs/VERSIONS.md` |
-| Окружение | Git 2.56.1, Go 1.27.5, Node 24.20.0, npm 11.19.0, Docker CLI 29.10.1 + Compose 5.8.1, goose 3.30.2; Docker Desktop и PowerShell 7 нет | 2026-12-08 | `go version`, `docker --version`, `docs/setup.md` |
+| Окружение | Git 2.56.1, Go 1.27.5, Node 24.20.0, npm 11.19.0, Docker CLI + Docker Desktop 4.102.0, PowerShell 7.7.0, PostgreSQL 19 для локальных проверок; WSL2 не установлен | 2026-12-08 | `go version`, `docker --version`, `pwsh -v`, `docs/setup.md` |
 | Прикладной код | каркас API: конфигурация из env и `.env`, `GET /healthz`, пул pgx, встроенные goose-миграции, `cmd/migrate` | 2026-12-08 | `git log`, `go test ./...` |
 | CI | GitHub Actions `gate`: первый прогон на `main` зелёный, 2 мин 06 с (run 48147949503) | 2026-12-08 | `gh run list` |
 
@@ -89,3 +88,4 @@
 | 2026-12-08 | Репозиторий опубликован: GitHub `HORHI-Inc/linorian` (приватный), CI зелёный; Docker Desktop установлен, ждёт WSL2 (ENV-1) |
 | 2026-12-08 | EP-004 взята в работу: 4 части параллельно (миграции, identity, деревья, приглашения), затем wiring и docs |
 | 2026-12-08 | EP-004: влиты миграции сессий/приглашений/аудита, журнал аудита, identity (argon2id, сессии) и деревья с ролями; гейт зелёный после каждого merge, запушено |
+| 2026-12-08 | EP-004 готова: приглашения, роутер и OpenAPI 0.4.0 слиты; на временной PostgreSQL 19 проверены up/down всех миграций и полный прогон тестов с базой; найдены и исправлены два дефекта аудита (uuid, FK обнулял историю) |
