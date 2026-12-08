@@ -56,7 +56,7 @@ docker compose up -d postgres    # база с PostGIS
 pwsh -File scripts/gate.ps1      # гейт: сборка, тесты, typecheck, compose
 ```
 
-Если PowerShell 7 нет или политика выполнения запрещает скрипты — те же шаги запускаются через `scripts\gate.cmd` и `scripts\check-env.ps1` из Windows PowerShell.
+Если PowerShell 7 нет или политика выполнения запрещает скрипты, те же шаги запускаются обёртками: `scripts\check-env.cmd` и `scripts\gate.cmd`.
 
 Перед этим нужны Go и Docker — состав окружения и точные команды установки в [docs/setup.md](docs/setup.md).
 
