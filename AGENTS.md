@@ -4,7 +4,7 @@ LINORIAN — открытая генеалогическая платформа:
 
 Продукт называется **LINORIAN** (латиницей, всегда так). **HORHI** — авторская и технологическая экосистема, **HORHILABS** — среда разработки и инфраструктуры. Старые имена «HORHI Genealogy» и рабочее «Genealogy» выведены из употребления; в коде, документации, коммитах и конфигурации — только LINORIAN. Исключение — название доменного модуля `Genealogy Core`.
 
-Источник истины по архитектуре — [ТЗ v0.1](docs/architecture/TZ-v0.1.docx) (текстовая выжимка: [TZ-v0.1.txt](docs/architecture/TZ-v0.1.txt)) и [обзор архитектуры](docs/architecture/overview.md); требования — [SRS](docs/requirements/SRS.md); решения — [ADR](docs/adr/decisions.md); границы и стабильные решения владельца — [SPEC.md](SPEC.md); состояние работ — [BOARD.md](BOARD.md). Бренд и продуктовая структура — [docs/product/](docs/product/). Этот файл их не пересказывает, а задаёт правила работы.
+Источник истины по архитектуре — [ТЗ v0.3](<docs/architecture/GKMS LINORIAN_ТЗ_v0.3.md>) (версия для владельца: `GKMS LINORIAN_ТЗ_v0.3.docx` в корне; прошлые редакции — [архив](docs/architecture/archive/)) и [обзор архитектуры](docs/architecture/overview.md); требования — [SRS](docs/requirements/SRS.md); версии документов — [docs/VERSIONS.md](docs/VERSIONS.md); решения — [ADR](docs/adr/decisions.md); границы и стабильные решения владельца — [SPEC.md](SPEC.md); состояние работ — [BOARD.md](BOARD.md). Бренд и продуктовая структура — [docs/product/](docs/product/). Этот файл их не пересказывает, а задаёт правила работы.
 
 ## Семимильные правила
 
@@ -112,6 +112,8 @@ scripts\gate.cmd                 # Windows без PowerShell 7 или при з�
 | [docs/product/brand.md](docs/product/brand.md) | бренд, имя, иерархия HORHI → LINORIAN, правила употребления |
 | [docs/product/overview.md](docs/product/overview.md) | что это за продукт, для кого, уровни L1–L3 |
 | [docs/product/modules.md](docs/product/modules.md) | модули продукта и разделы интерфейса |
+| [ТЗ v0.3](<docs/architecture/GKMS LINORIAN_ТЗ_v0.3.md>) | техническое задание: требования и целевая архитектура |
+| [docs/VERSIONS.md](docs/VERSIONS.md) | реестр версий документов и правила синхронизации |
 | [SPEC.md](SPEC.md) | стабильные решения владельца и границы |
 | [PLAN.md](PLAN.md) | этапы, риски, ресурсы |
 | [docs/requirements/SRS.md](docs/requirements/SRS.md) | нормативные требования FR/NFR |
@@ -120,6 +122,26 @@ scripts\gate.cmd                 # Windows без PowerShell 7 или при з�
 | [docs/adr/decisions.md](docs/adr/decisions.md) | индекс архитектурных решений |
 | [docs/open-questions.md](docs/open-questions.md) | вопросы к владельцу |
 | [fixtures/README.md](fixtures/README.md) | правила тестовых данных |
+
+## Техническое задание (ТЗ)
+
+ТЗ — главный архитектурный документ проекта. У него две обязательные формы:
+
+| Форма | Файл | Кто правит |
+|---|---|---|
+| Рабочая (Markdown) | `docs/architecture/GKMS LINORIAN_ТЗ_v0.3.md` | агент: сюда вносятся все правки |
+| Для владельца (Word) | `GKMS LINORIAN_ТЗ_v0.3.docx` в корне | вручную не правится, собирается из Markdown |
+
+1. Правки — только в Markdown. `.docx` — производная: после каждого содержательного изменения пересобрать
+
+```
+python scripts/md_to_docx.py "docs/architecture/GKMS LINORIAN_ТЗ_v0.3.md" "GKMS LINORIAN_ТЗ_v0.3.docx"
+```
+
+2. Версия одна на обе формы и совпадает с [docs/VERSIONS.md](docs/VERSIONS.md). Содержательное изменение — новая редакция (`v0.4`): версия в шапке Markdown, в именах обоих файлов, в реестре; предыдущая редакция переносится в [docs/architecture/archive/](docs/architecture/archive/) и не редактируется.
+3. Если владелец прислал новую редакцию в `.docx` — конвертировать `python scripts/docx_to_md.py <вход.docx> <выход.md>`, актуализировать, сверить с SPEC, SRS и ADR, заархивировать старую редакцию, пересобрать `.docx`.
+4. ТЗ не заменяет [SPEC.md](SPEC.md) (решения владельца) и [SRS](docs/requirements/SRS.md) (требования с ID). Расхождение между ними — стоп и вопрос владельцу, а не выбор удобной версии.
+5. ТЗ правится в той же задаче, где меняется архитектура; в приёмке проверяется, что `.docx` пересобран и версии совпадают.
 
 ## Открытые решения
 

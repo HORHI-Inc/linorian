@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: LINORIAN API
-  version: 0.2.0
+  version: 0.3.0
   description: Черновик контракта API LINORIAN. Авторизация проверяется для каждого ресурса в границах дерева. Полное описание соглашений — docs/api/api-design.md.
 servers:
   - url: /api/v1

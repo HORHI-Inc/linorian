@@ -93,7 +93,8 @@ linorian/
 | [PLAN.md](PLAN.md) | этапы, риски, ресурсы |
 | [docs/requirements/](docs/requirements/) | SRS и перечень требований ТЗ, приоритеты, критерии приёмки |
 | [docs/architecture/](docs/architecture/) | обзор архитектуры, функциональная и прикладная, модель данных, инфраструктура, приватность, branch sync, эволюция сервисов |
-| [docs/architecture/TZ-v0.1.docx](docs/architecture/TZ-v0.1.docx) | исходное архитектурное ТЗ (Word), [текстовая выжимка](docs/architecture/TZ-v0.1.txt) |
+| [ТЗ v0.3](<docs/architecture/GKMS LINORIAN_ТЗ_v0.3.md>) | техническое задание GKMS LINORIAN: рабочая версия; версия для владельца — `GKMS LINORIAN_ТЗ_v0.3.docx` в корне, прошлые редакции — [архив](docs/architecture/archive/) |
+| [docs/VERSIONS.md](docs/VERSIONS.md) | реестр версий документов и правила их синхронизации |
 | [docs/api/](docs/api/) | соглашения API и контракт [OpenAPI](docs/api/openapi.yaml) |
 | [docs/integrations/](docs/integrations/) | Telegram, Immich, соцсети, архивы России и СНГ |
 | [docs/migration/myheritage.md](docs/migration/myheritage.md) | мастерская миграции с MyHeritage |

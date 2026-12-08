@@ -1,6 +1,7 @@
 ﻿#requires -Version 5.1
 # Проверка относительных ссылок в markdown-документации.
 # Внешние ссылки (http, mailto), якоря и ссылки внутри code-блоков не проверяются.
+# Поддерживаются обычные пути, пути в угловых скобках (<...>) и URL-кодирование (%20).
 #
 #   pwsh -File scripts/check-docs.ps1
 
@@ -10,6 +11,7 @@ param()
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $exclude = @('*\.git\*', '*\node_modules\*', '*\wt\*', '*\dist\*', '*\build\*', '*\bin\*', '*\obj\*')
+$linkPattern = '\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)'
 
 $files = Get-ChildItem -LiteralPath $root -Recurse -Filter *.md -File -ErrorAction SilentlyContinue |
   Where-Object {
@@ -28,11 +30,12 @@ foreach ($file in $files) {
     if ($line -match '^\s*(```|~~~)') { $inFence = -not $inFence; continue }
     if ($inFence) { continue }
 
-    foreach ($m in [regex]::Matches($line, '\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')) {
-      $target = $m.Groups[1].Value
+    foreach ($m in [regex]::Matches($line, $linkPattern)) {
+      if ($m.Groups[1].Success) { $target = $m.Groups[1].Value } else { $target = $m.Groups[2].Value }
       if ($target -match '^(https?:|mailto:|#|//)') { continue }
-      $path = ($target -replace '#.*$', '')
+      $path = ($target -split '#')[0]
       if (-not $path) { continue }
+      try { $path = [System.Uri]::UnescapeDataString($path) } catch { }
       $checked++
       $resolved = Join-Path $file.DirectoryName $path
       try { $resolved = [System.IO.Path]::GetFullPath($resolved) } catch { }
