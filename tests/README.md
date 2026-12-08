@@ -14,7 +14,7 @@
 
 ## Границы
 
-- Только синтетические данные — см. [fixtures/README.md](../fixtures/README.md).
+- Синтетические данные или публичный демо-набор `fixtures/demo/` — см. [fixtures/README.md](../fixtures/README.md).
 - Никаких реальных семейных деревьев, сканов и выгрузок в тестах и CI.
 
 Ссылки: [гейт](../scripts/gate.ps1), [PLAN.md](../PLAN.md), [SECURITY.md](../SECURITY.md).
