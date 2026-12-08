@@ -9,11 +9,16 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$exclude = @('*\.git\*', '*\node_modules\*', '*\wt\*', '*\dist\*', '*\build\*', '*\bin\*', '*\obj\*')
+$exclude = @('*\.git\*', '*\node_modules\*', '*\dist\*', '*\build\*', '*\bin\*', '*\obj\*')
+# Worktree воркеров лежат в <корень>\wt и в проверку не входят. Отделяем по
+# префиксу пути, а не по подстроке: иначе гейт внутри wt\<часть> исключил бы
+# все свои же файлы и «проверил» ноль ссылок.
+$worktrees = (Join-Path $root 'wt') + [IO.Path]::DirectorySeparatorChar
 
 $files = Get-ChildItem -LiteralPath $root -Recurse -Filter *.md -File -ErrorAction SilentlyContinue |
   Where-Object {
     $p = $_.FullName
+    -not $p.StartsWith($worktrees, [StringComparison]::OrdinalIgnoreCase) -and
     -not ($exclude | Where-Object { $p -like $_ })
   }
 

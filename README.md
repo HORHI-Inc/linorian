@@ -45,20 +45,21 @@ LINORIAN — это не просто конструктор генеалоги�
 
 ## Состояние
 
-Стадия 0 (Foundation) не начата: прикладной код ещё не написан. Зафиксированы архитектура, модель данных, требования, API-контракт и процесс разработки; создан каркас монорепозитория. Что делается и что ждёт решения — на [доске](BOARD.md).
+Текущее состояние работ — только на [доске](BOARD.md): что в работе, что ждёт решения, что уже готово.
 
 ## Быстрый старт
 
 ```
-copy .env.example .env           # заполнить POSTGRES_PASSWORD и SESSION_SECRET
-pwsh -File scripts/check-env.ps1 # что установлено, чего не хватает
-docker compose up -d postgres    # база с PostGIS
-pwsh -File scripts/gate.ps1      # гейт: сборка, тесты, typecheck, compose
+copy .env.example .env             # заполнить POSTGRES_PASSWORD и SESSION_SECRET
+scripts\check-env.cmd              # что установлено, чего не хватает
+docker compose up -d postgres      # база с PostGIS
+go run ./apps/api/cmd/migrate up   # схема БД
+go run ./apps/api/cmd/api          # API на :8080
+curl http://localhost:8080/healthz
+scripts\gate.cmd                   # гейт: Go, compose, ссылки в документации
 ```
 
-Если PowerShell 7 нет или политика выполнения запрещает скрипты, те же шаги запускаются обёртками: `scripts\check-env.cmd` и `scripts\gate.cmd`.
-
-Перед этим нужны Go и Docker — состав окружения и точные команды установки в [docs/setup.md](docs/setup.md).
+Если PowerShell 7 установлен, вместо `scripts\*.cmd` работают `pwsh -File scripts/check-env.ps1` и `pwsh -File scripts/gate.ps1`. Подробности окружения и установки — в [docs/setup.md](docs/setup.md).
 
 ## Структура репозитория
 
@@ -80,7 +81,7 @@ linorian/
 └── README.md
 ```
 
-Каталоги `apps/`, `packages/` и `infrastructure/` пока содержат только README с границами: код появится по этапам [PLAN.md](PLAN.md). Раскладка соответствует [ADR-001](docs/adr/ADR-001-modular-monolith.md) — модульный монолит с выделением сервисов только по доказанной необходимости.
+Каталог `apps/api` содержит каркас backend: HTTP-сервер, конфигурацию, `/healthz` и служебные команды миграций. Остальные каталоги `apps/` и `packages/` пока содержат только README с границами: их код появится по этапам [PLAN.md](PLAN.md). Раскладка соответствует [ADR-001](docs/adr/ADR-001-modular-monolith.md) — модульный монолит с выделением сервисов только по доказанной необходимости.
 
 ## Что где лежит
 
@@ -105,6 +106,10 @@ linorian/
 | [BOARD.md](BOARD.md) | доска: ждёт решения, ожидают, в работе, приёмка, готово |
 | [AGENTS.md](AGENTS.md) | правила работы агентов: инварианты, стек, процесс, гейт |
 | [db/schema-draft.sql](db/schema-draft.sql) | черновик физической модели PostgreSQL |
+| [apps/api/](apps/api/README.md) | каркас Go API: конфигурация, `/healthz`, команда миграций |
+| [infrastructure/migrations/](infrastructure/migrations/README.md) | миграции схемы (goose, SQL-файлы + embed) |
+| [infrastructure/docker/](infrastructure/docker/README.md) | Dockerfile API и служебных команд |
+| [compose.yaml](compose.yaml) | Compose-контур: PostgreSQL 19 + PostGIS, API, профиль `tools` для миграций |
 | [fixtures/README.md](fixtures/README.md) | правила синтетических тестовых данных |
 | `.dsh/skills/` | скиллы DSH: конвейер и доменные знания |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | как участвовать в разработке |
