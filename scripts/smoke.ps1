@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 # Смоук-тест API LINORIAN на поднятом стенде: вход, деревья, участники, приглашения, права.
 # Требует запущенного API и подготовленной базы (миграции применены).
 #
@@ -106,6 +106,64 @@ Step 'создатель — tree_admin' {
   $members = (Get "$api/trees/$script:treeId/members" $owner).Content | ConvertFrom-Json
   $role = ($members.members | Where-Object { $_.role -eq 'tree_admin' } | Select-Object -First 1).role
   if (-not $role) { throw "нет tree_admin: $($members | ConvertTo-Json -Compress)" }
+}
+
+Step 'персона: создание и карточка' {
+  $first = ExpectStatus 201 { Post "$api/trees/$script:treeId/persons" @{
+      name = @{ given = 'Михаил'; surname = 'Романов'; patronymic = 'Фёдорович'; kind = 'birth' }
+      sex = 'male'; livingStatus = 'deceased'
+    } $owner }
+  $script:person1 = ($first.Content | ConvertFrom-Json).id
+  $second = ExpectStatus 201 { Post "$api/trees/$script:treeId/persons" @{
+      name = @{ given = 'Алексей'; surname = 'Романов'; patronymic = 'Михайлович'; kind = 'birth' }
+      sex = 'male'; livingStatus = 'deceased'
+    } $owner }
+  $script:person2 = ($second.Content | ConvertFrom-Json).id
+  if (-not $script:person1 -or -not $script:person2) { throw 'в ответе нет id персоны' }
+  $detail = Get "$api/persons/$script:person1" $owner
+  if ($detail.Content -notmatch 'Романов') { throw "карточка без имени: $($detail.Content)" }
+}
+
+Step 'имя: вариант и предпочтение' {
+  $name = ExpectStatus 201 { Post "$api/persons/$script:person1/names" @{
+      kind = 'alias'; given = 'Михаил'; surname = 'Романов-Юрьев'
+    } $owner }
+  if (-not ($name.Content | ConvertFrom-Json).id) { throw 'имя не создано' }
+}
+
+Step 'союз и связь родитель–ребёнок' {
+  ExpectStatus 201 { Post "$api/trees/$script:treeId/family-unions" @{
+      kind = 'marriage'; status = 'current'
+      partners = @(@{ personId = $script:person1 }, @{ personId = $script:person2 })
+    } $owner } | Out-Null
+  ExpectStatus 201 { Post "$api/trees/$script:treeId/parent-child-links" @{
+      parentId = $script:person1; childId = $script:person2; kind = 'biological'; certainty = 'confirmed'
+    } $owner } | Out-Null
+}
+
+Step 'событие с датой и участником' {
+  $event = ExpectStatus 201 { Post "$api/trees/$script:treeId/events" @{
+      kind = 'birth'
+      date = @{ raw = '12 июля 1596'; calendar = 'julian'; precision = 'day'; qualifier = 'exact' }
+      placeText = 'Москва'
+      participants = @(@{ personId = $script:person1; role = 'subject' })
+    } $owner }
+  if (-not ($event.Content | ConvertFrom-Json).id) { throw 'событие не создано' }
+}
+
+Step 'поиск по имени' {
+  $hits = Get "$api/trees/$script:treeId/search?q=%D0%A0%D0%BE%D0%BC%D0%B0%D0%BD%D0%BE%D0%B2" $owner
+  if ($hits.Content -notmatch $script:person1) { throw "поиск не нашёл персону: $($hits.Content)" }
+}
+
+Step 'срез графа' {
+  $graph = Get "$api/trees/$script:treeId/graph?centerPersonId=$script:person1&ancestorDepth=2&descendantDepth=2" $owner
+  if ($graph.Content -notmatch $script:person2) { throw 'граф не содержит связанную персону' }
+}
+
+Step 'история изменений' {
+  $revisions = Get "$api/trees/$script:treeId/revisions?entityType=person&entityId=$script:person1" $owner
+  if ($revisions.Content -notmatch 'create') { throw "нет записи истории: $($revisions.Content)" }
 }
 
 Step 'приглашение и принятие' {
