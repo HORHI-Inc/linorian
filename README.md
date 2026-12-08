@@ -12,6 +12,7 @@
 
 ```
 copy .env.example .env          # заполнить POSTGRES_PASSWORD и SESSION_SECRET
+pwsh -File scripts/check-env.ps1 # что установлено, чего не хватает
 docker compose up -d postgres   # база с PostGIS
 pwsh -File scripts/gate.ps1     # гейт: сборка, тесты, typecheck, compose
 ```
