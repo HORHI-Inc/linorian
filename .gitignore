@@ -1,0 +1,33 @@
+# секреты и локальные настройки
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+
+# сборочное и зависимости
+bin/
+dist/
+node_modules/
+*.exe
+
+# локальные данные стенда: БД, файлы, логи
+data/
+media/
+logs/
+*.log
+
+# worktree воркеров
+wt/
+
+# резервные копии и экспорты
+backups/
+exports/
+
+# локальные переопределения DSH
+.dsh/local/
+
+# система
+.DS_Store
+Thumbs.db
