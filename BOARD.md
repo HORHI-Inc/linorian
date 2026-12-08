@@ -44,7 +44,7 @@
 
 | ID | Задача | Спека | Ветка | Воркер | Попытка |
 |---|---|---|---|---|---|
-| EP-004 | Личность, деревья и доступ (M1) | [EP-004](docs/specs/EP-004-access-and-trees.md) | `ep/004/*` | migrations, identity, trees, invitations (4 параллельно) | 1/3 |
+| EP-004 | Личность, деревья и доступ (M1) | [EP-004](docs/specs/EP-004-access-and-trees.md) | `ep/004/*` | влиты: migrations, audit, identity, trees; в работе: invitations, wiring | 1/3 |
 
 ## Приёмка
 
@@ -88,3 +88,4 @@
 | 2026-12-08 | EP-001 готова: каркас API с `/healthz`, обратимые миграции goose, Compose с API, гейт и CI; `docker compose up` ждёт Docker Desktop (ENV-1) |
 | 2026-12-08 | Репозиторий опубликован: GitHub `HORHI-Inc/linorian` (приватный), CI зелёный; Docker Desktop установлен, ждёт WSL2 (ENV-1) |
 | 2026-12-08 | EP-004 взята в работу: 4 части параллельно (миграции, identity, деревья, приглашения), затем wiring и docs |
+| 2026-12-08 | EP-004: влиты миграции сессий/приглашений/аудита, журнал аудита, identity (argon2id, сессии) и деревья с ролями; гейт зелёный после каждого merge, запушено |
