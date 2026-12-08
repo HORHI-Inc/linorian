@@ -28,6 +28,7 @@ import (
 	"net/http"
 
 	"github.com/HORHI-Inc/linorian/apps/api/internal/identity"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/invitations"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/audit"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/authz"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/config"
@@ -74,9 +75,12 @@ func NewRouter(deps Deps) (http.Handler, error) {
 
 	identityService := identity.NewService(deps.Pool)
 	treeService := trees.NewService(deps.Pool)
+	var auditLogger *audit.Logger
 	if deps.Pool != nil {
-		treeService.SetAudit(audit.New(deps.Pool))
+		auditLogger = audit.New(deps.Pool)
+		treeService.SetAudit(auditLogger)
 	}
+	invitationService := invitations.NewService(deps.Pool, treeService, auditLogger)
 
 	// nil-пул передаётся healthz как отсутствие зависимости, а не как
 	// типизированный nil внутри интерфейса: иначе healthz принял бы его за
@@ -86,7 +90,7 @@ func NewRouter(deps Deps) (http.Handler, error) {
 		pinger = deps.Pool
 	}
 
-	return newRouter(deps.Cfg, logger, deps.Version, pinger, identityService, treeService), nil
+	return newRouter(deps.Cfg, logger, deps.Version, pinger, identityService, treeService, invitationService), nil
 }
 
 // newRouter вешает маршруты поверх готовых сервисов. Отделён от NewRouter,
@@ -99,6 +103,7 @@ func newRouter(
 	pinger healthz.Pinger,
 	auth identity.AuthService,
 	treeService trees.ServiceAPI,
+	invitationService invitations.ServiceAPI,
 ) http.Handler {
 	getUser := func(ctx context.Context, token string) (identity.User, error) {
 		return auth.UserByToken(ctx, token)
@@ -124,6 +129,7 @@ func newRouter(
 	// проверку сессии без правки роутера.
 	protected := http.NewServeMux()
 	trees.NewHandler(treeService).Register(protected, APIPrefix)
+	invitations.NewHandler(invitationService).Register(protected, APIPrefix)
 	mux.Handle(APIPrefix+"/", authMiddleware(protected, getUser))
 
 	return httpx.Chain(mux,

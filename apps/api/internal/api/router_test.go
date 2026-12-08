@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/HORHI-Inc/linorian/apps/api/internal/identity"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/invitations"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/authz"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/config"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/httpx"
@@ -98,6 +99,26 @@ func (f *fakeTrees) RemoveMember(context.Context, uuid.UUID, uuid.UUID, uuid.UUI
 	return errFakeUnexpected
 }
 
+// fakeInvitations реализует invitations.ServiceAPI; для маршрутизации
+// достаточно того, что методы существуют.
+type fakeInvitations struct{}
+
+func (f *fakeInvitations) Create(context.Context, uuid.UUID, uuid.UUID, string, authz.Role) (string, invitations.Invitation, error) {
+	return "", invitations.Invitation{}, errFakeUnexpected
+}
+
+func (f *fakeInvitations) List(context.Context, uuid.UUID, uuid.UUID) ([]invitations.Invitation, error) {
+	return nil, errFakeUnexpected
+}
+
+func (f *fakeInvitations) Revoke(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakeInvitations) Accept(context.Context, uuid.UUID, string) (trees.Tree, error) {
+	return trees.Tree{}, errFakeUnexpected
+}
+
 // pingerFunc подменяет проверку зависимости в healthz.
 type pingerFunc func(ctx context.Context) error
 
@@ -112,7 +133,7 @@ func testConfig() *config.Config {
 }
 
 func newTestRouter(auth identity.AuthService, treeService trees.ServiceAPI) http.Handler {
-	return newRouter(testConfig(), quietLogger(), "test-version", nil, auth, treeService)
+	return newRouter(testConfig(), quietLogger(), "test-version", nil, auth, treeService, &fakeInvitations{})
 }
 
 func perform(handler http.Handler, req *http.Request) *httptest.ResponseRecorder {
@@ -175,7 +196,7 @@ func TestHealthzDegraded(t *testing.T) {
 	handler := newRouter(
 		testConfig(), quietLogger(), "test-version",
 		pingerFunc(func(context.Context) error { return errors.New("нет соединения") }),
-		&fakeAuth{}, &fakeTrees{},
+		&fakeAuth{}, &fakeTrees{}, &fakeInvitations{},
 	)
 
 	rec := perform(handler, httptest.NewRequest(http.MethodGet, "/healthz", nil))
@@ -482,7 +503,7 @@ func TestLoginCookieFlags(t *testing.T) {
 		t.Run(tt.env, func(t *testing.T) {
 			t.Parallel()
 
-			handler := newRouter(&config.Config{Env: tt.env}, quietLogger(), "test-version", nil, newAuth(), &fakeTrees{})
+			handler := newRouter(&config.Config{Env: tt.env}, quietLogger(), "test-version", nil, newAuth(), &fakeTrees{}, &fakeInvitations{})
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login",
 				strings.NewReader(`{"email":"ivan@example.com","password":"correct horse battery staple"}`))
 			req.Header.Set("Content-Type", "application/json")
@@ -547,5 +568,26 @@ func TestAuthenticatedMeRoute(t *testing.T) {
 	}
 	if body.ID != user.ID || body.Email != user.Email {
 		t.Errorf("пользователь в ответе: %+v", body)
+	}
+}
+
+func TestInvitationsRoutesMounted(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.New()
+	auth := &fakeAuth{userByTokenFn: func(context.Context, string) (identity.User, error) {
+		return identity.User{ID: userID}, nil
+	}}
+	handler := newTestRouter(auth, &fakeTrees{})
+
+	treeID := uuid.New()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/trees/"+treeID.String()+"/invitations", http.NoBody)
+	req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "session-token-value"})
+	rec := perform(handler, req)
+
+	// Пустое тело отсекает сам обработчик приглашений: 400, а не 404 —
+	// значит маршрут смонтирован под защищённым префиксом.
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusBadRequest, rec.Body.String())
 	}
 }
