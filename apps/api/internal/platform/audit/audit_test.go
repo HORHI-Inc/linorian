@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/audit"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -76,7 +77,11 @@ func TestRecordWritesEvent(t *testing.T) {
 	if len(call.args) != 7 {
 		t.Fatalf("аргументов: получили %d, хотим 7", len(call.args))
 	}
-	wantArgs := []any{treeID, actorID, "member.add", "member", subjectID.String(), "ok"}
+	wantArgs := []any{
+		pgtype.UUID{Bytes: treeID, Valid: true},
+		pgtype.UUID{Bytes: actorID, Valid: true},
+		"member.add", "member", subjectID.String(), "ok",
+	}
 	for i, want := range wantArgs {
 		if got := call.args[i]; !reflect.DeepEqual(got, want) {
 			t.Errorf("args[%d]: получили %#v, хотим %#v", i, got, want)

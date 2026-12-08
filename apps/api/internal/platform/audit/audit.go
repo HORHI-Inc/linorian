@@ -24,6 +24,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -107,7 +108,7 @@ func nullableUUID(id *uuid.UUID) any {
 	if id == nil {
 		return nil
 	}
-	return *id
+	return pgtype.UUID{Bytes: *id, Valid: true}
 }
 
 // sensitiveMetadataKeys — ключи metadata, которые никогда не попадают в журнал:

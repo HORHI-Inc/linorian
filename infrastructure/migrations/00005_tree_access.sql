@@ -41,8 +41,10 @@ COMMENT ON COLUMN tree_invitation.revoked_at IS
 
 CREATE TABLE security_audit_event (
     id bigserial PRIMARY KEY,
-    tree_id uuid REFERENCES tree(id) ON DELETE SET NULL,
-    actor_user_id uuid REFERENCES app_user(id) ON DELETE SET NULL,
+    -- Без внешних ключей: журнал неизменяем и должен переживать удаление
+    -- дерева и пользователя, сохраняя исходные идентификаторы.
+    tree_id uuid,
+    actor_user_id uuid,
     action text NOT NULL,
     subject_type text NOT NULL DEFAULT '',
     subject_id text NOT NULL DEFAULT '',
@@ -60,9 +62,9 @@ CREATE INDEX security_audit_event_actor_user_id_created_at_idx
 COMMENT ON TABLE security_audit_event IS
     'Аудит доступа LINORIAN: кто, что и с каким результатом сделал в дереве. Журнал только пополняется, строки не редактируются.';
 COMMENT ON COLUMN security_audit_event.tree_id IS
-    'Дерево события; NULL — действие вне дерева (например, вход). После удаления дерева остаётся NULL, само событие сохраняется.';
+    'Дерево события; NULL — действие вне дерева (например, вход). Внешнего ключа нет: после удаления дерева идентификатор сохраняется.';
 COMMENT ON COLUMN security_audit_event.actor_user_id IS
-    'Пользователь-актор; NULL — действие без учётной записи. При удалении пользователя обнуляется, событие остаётся.';
+    'Пользователь-актор; NULL — действие без учётной записи. Внешнего ключа нет: идентификатор сохраняется и после удаления аккаунта.';
 COMMENT ON COLUMN security_audit_event.action IS
     'Код действия: tree.create, member.invite, auth.login, auth.login_failed и т. п.';
 COMMENT ON COLUMN security_audit_event.subject_type IS
