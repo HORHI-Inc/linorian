@@ -36,7 +36,7 @@ function Step([string]$name, [scriptblock]$action) {
   }
 }
 
-Write-Host "Гейт HORHI Genealogy" -ForegroundColor White
+Write-Host "Гейт LINORIAN" -ForegroundColor White
 Write-Host "Корень: $root"
 
 # --- Backend ---
@@ -55,7 +55,12 @@ if (Test-Path -LiteralPath (Join-Path $root 'go.mod')) {
 }
 
 # --- Frontend ---
-$web = Join-Path $root 'web'
+# Основное место — apps/web; каталог web/ поддерживается, пока идёт переезд.
+$web = Join-Path $root 'apps\web'
+if (-not (Test-Path -LiteralPath (Join-Path $web 'package.json'))) {
+  $legacy = Join-Path $root 'web'
+  if (Test-Path -LiteralPath (Join-Path $legacy 'package.json')) { $web = $legacy }
+}
 $webPkg = Join-Path $web 'package.json'
 if (Test-Path -LiteralPath $webPkg) {
   $pkg = Get-Content -LiteralPath $webPkg -Raw | ConvertFrom-Json
@@ -75,7 +80,7 @@ if (Test-Path -LiteralPath $webPkg) {
     $skips.Add('npm не найден в PATH, frontend пропущен')
   }
 } else {
-  $skips.Add('web/package.json нет — frontend ещё не начат')
+  $skips.Add('apps/web/package.json нет — frontend ещё не начат')
 }
 
 # --- Инфраструктура ---
@@ -92,6 +97,9 @@ if (-not $SkipDocker) {
     $skips.Add('compose-файла нет — инфраструктура ещё не начата')
   }
 }
+
+# --- Документация ---
+Step 'docs links' { & (Join-Path $PSScriptRoot 'check-docs.ps1') }
 
 # --- Итог ---
 Write-Host ""

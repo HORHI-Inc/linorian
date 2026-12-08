@@ -1,44 +1,155 @@
-# HORHI Genealogy
+# LINORIAN
 
-Открытая генеалогическая платформа: дерево как система знаний, а не картинка. Персона, семейный союз, связь, событие, факт с источником и доказательством, историческое место, медиа — и всё это с историей изменений, приватностью живых персон и установкой на своём сервере.
+**Family & Lineage**
 
-Цель — уйти от подписки на коммерческий сервис: данные переносимы, код открыт, развёртывание своим Docker Compose.
+*Explore your lineage. Preserve your heritage.*
+
+**Genealogical Knowledge Management System** — открытая платформа для исследования, организации, сохранения и совместного изучения семейной истории.
+
+Открытый проект [HORHI](#об-авторе) · Open Source · Self-hosted · Evidence-based
+
+---
+
+LINORIAN — это не просто конструктор генеалогических деревьев. Платформа объединяет персон, семейные связи, исторические события, документы, архивные источники, свидетельства и исследовательские материалы в единую структурированную базу знаний.
+
+Она помогает не только узнать, кто кому приходится родственником, но и понять, откуда происходят сведения, какими документами они подтверждаются, где существуют противоречия и какие вопросы ещё предстоит исследовать.
+
+**Ключевая идея:** семейная история должна быть не просто нарисована, а исследована, документирована, связана и сохранена для следующих поколений.
+
+> LINORIAN is more than a family tree. It is a knowledge base for generations.
+
+## Что внутри
+
+| Модуль | Что делает |
+|---|---|
+| **Core** | Персоны и варианты имён, семейные союзы, типизированные связи, события, факты, независимые деревья |
+| **Tree** | Интерактивное дерево, предки и потомки, группы семей, навигатор связей, таймлайн, сравнение деревьев |
+| **Research** | Исследовательские проекты, источники и архивы, цитаты, доказательства, гипотезы, противоречия |
+| **Places** | Исторические места, варианты названий, административные границы, маршруты миграции, исторические карты |
+| **Archive** | Документы и сканы, фото и медиа, архивные коллекции, метаданные, связи с источниками |
+| **Collaboration** | Участники и роли, общие деревья, мастер-ветви, история изменений, согласование конфликтов |
+| **AI** | OCR/HTR, распознавание рукописи, извлечение фактов, анализ документов, сравнение источников, помощник исследователя |
+| **Publishing** | Родословная книга, публичные деревья, PDF/SVG, GEDCOM, библиография, полный архив и backup |
+
+Подробно — [обзор продукта](docs/product/overview.md) и [модули и навигация](docs/product/modules.md).
+
+## Принципы
+
+1. **Evidence-first** — значимые исторические утверждения связаны с источниками и доказательствами.
+2. **Data ownership** — пользователь контролирует свои данные и может перенести их на другую инфраструктуру.
+3. **Human-approved AI** — ИИ предлагает варианты, но не устанавливает историческую истину самостоятельно.
+4. **Privacy by design** — права доступа применяются в интерфейсе, API, поиске, экспорте и AI-задачах.
+5. **Open architecture** — внешние сервисы подключаются через адаптеры.
+6. **Collaborative research** — несколько исследователей ведут дерево и согласовывают изменения.
+7. **Long-term preservation** — полные резервные копии и проверенное восстановление данных.
 
 ## Состояние
 
-Этап 0 (Foundation) не начат. Проект заведён по [архитектуре и ТЗ v0.1](docs/architecture/TZ-v0.1.docx); что делается и что ждёт решения — на [доске](BOARD.md).
+Стадия 0 (Foundation) не начата: прикладной код ещё не написан. Зафиксированы архитектура, модель данных, требования, API-контракт и процесс разработки; создан каркас монорепозитория. Что делается и что ждёт решения — на [доске](BOARD.md).
 
 ## Быстрый старт
 
 ```
-copy .env.example .env          # заполнить POSTGRES_PASSWORD и SESSION_SECRET
+copy .env.example .env           # заполнить POSTGRES_PASSWORD и SESSION_SECRET
 pwsh -File scripts/check-env.ps1 # что установлено, чего не хватает
-docker compose up -d postgres   # база с PostGIS
-pwsh -File scripts/gate.ps1     # гейт: сборка, тесты, typecheck, compose
+docker compose up -d postgres    # база с PostGIS
+pwsh -File scripts/gate.ps1      # гейт: сборка, тесты, typecheck, compose
 ```
 
+Если PowerShell 7 нет или политика выполнения запрещает скрипты — те же шаги запускаются через `scripts\gate.cmd` и `scripts\check-env.ps1` из Windows PowerShell.
+
 Перед этим нужны Go и Docker — состав окружения и точные команды установки в [docs/setup.md](docs/setup.md).
+
+## Структура репозитория
+
+```
+linorian/
+├── apps/                   web, api, worker, telegram-bot, ai-worker
+├── packages/               ui, genealogy, api-client, shared
+├── infrastructure/         docker, compose, migrations, monitoring
+├── docs/                   продукт, архитектура, API, интеграции, ADR, спеки
+├── db/                     черновик физической модели
+├── fixtures/               только синтетические данные
+├── scripts/                гейт и проверка окружения
+├── tests/                  сквозные и нагрузочные проверки
+├── compose.yaml            базовый контур развёртывания
+├── AGENTS.md               правила работы агентов
+├── BOARD.md                состояние работ
+├── SPEC.md                 стабильные решения и границы
+├── PLAN.md                 этапы, риски, ресурсы
+└── README.md
+```
+
+Каталоги `apps/`, `packages/` и `infrastructure/` пока содержат только README с границами: код появится по этапам [PLAN.md](PLAN.md). Раскладка соответствует [ADR-001](docs/adr/ADR-001-modular-monolith.md) — модульный монолит с выделением сервисов только по доказанной необходимости.
 
 ## Что где лежит
 
 | Путь | Что внутри |
 |---|---|
-| [AGENTS.md](AGENTS.md) | правила работы агентов: инварианты, стек, процесс, гейт |
-| [docs/architecture/TZ-v0.1.docx](docs/architecture/TZ-v0.1.docx) | исходное ТЗ (Word), [текстовая выжимка](docs/architecture/TZ-v0.1.txt) |
-| [docs/requirements.md](docs/requirements.md) | FR/NFR/OD списком, с приоритетами и ссылками на разделы ТЗ |
-| [docs/adr/decisions.md](docs/adr/decisions.md) | архитектурные решения ADR-001…ADR-010 |
-| [docs/process.md](docs/process.md) | процесс «Цех»: пять шагов от вопроса до merge |
+| [docs/product/brand.md](docs/product/brand.md) | бренд-паспорт: идентичность, иерархия HORHI → LINORIAN, правила употребления имени |
+| [docs/product/overview.md](docs/product/overview.md) | обзор продукта: задача, аудитория, уровни L1–L3, границы |
+| [docs/product/modules.md](docs/product/modules.md) | модули, разделы интерфейса, соответствие доменным модулям backend |
+| [SPEC.md](SPEC.md) | стабильные решения владельца: что входит, чего не делаем |
+| [PLAN.md](PLAN.md) | этапы, риски, ресурсы |
+| [docs/requirements/](docs/requirements/) | SRS и перечень требований ТЗ, приоритеты, критерии приёмки |
+| [docs/architecture/](docs/architecture/) | обзор архитектуры, функциональная и прикладная, модель данных, инфраструктура, приватность, branch sync, эволюция сервисов |
+| [docs/architecture/TZ-v0.1.docx](docs/architecture/TZ-v0.1.docx) | исходное архитектурное ТЗ (Word), [текстовая выжимка](docs/architecture/TZ-v0.1.txt) |
+| [docs/api/](docs/api/) | соглашения API и контракт [OpenAPI](docs/api/openapi.yaml) |
+| [docs/integrations/](docs/integrations/) | Telegram, Immich, соцсети, архивы России и СНГ |
+| [docs/migration/myheritage.md](docs/migration/myheritage.md) | мастерская миграции с MyHeritage |
+| [docs/adr/decisions.md](docs/adr/decisions.md) | архитектурные решения ADR-001…ADR-015 |
+| [docs/development/cex-process.md](docs/development/cex-process.md) | процесс «Цех» (CEX): пять шагов от вопроса до merge |
 | [docs/specs/](docs/specs/) | спеки задач `EP-NNN-*.md` и шаблон |
+| [docs/open-questions.md](docs/open-questions.md) | вопросы, ждущие решения владельца |
+| [docs/sources.md](docs/sources.md) | внешние источники и ссылки, проверенные для документации |
 | [BOARD.md](BOARD.md) | доска: ждёт решения, ожидают, в работе, приёмка, готово |
-| [SPEC.md](SPEC.md) | границы продукта: что в MVP, чего не делаем |
-| [PLAN.md](PLAN.md) | этапы 0–5, риски, ресурсы |
+| [AGENTS.md](AGENTS.md) | правила работы агентов: инварианты, стек, процесс, гейт |
+| [db/schema-draft.sql](db/schema-draft.sql) | черновик физической модели PostgreSQL |
+| [fixtures/README.md](fixtures/README.md) | правила синтетических тестовых данных |
 | `.dsh/skills/` | скиллы DSH: конвейер и доменные знания |
-| [scripts/gate.ps1](scripts/gate.ps1) | гейт: сборка, тесты, typecheck, compose config |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | как участвовать в разработке |
+| [SECURITY.md](SECURITY.md) | как сообщать об уязвимостях |
 
 ## Стек
 
-Go 1.27 · PostgreSQL 19 + PostGIS 3.7 · React 19.3 + TypeScript · Canvas/WebGL для дерева · Docker Compose. Подробности и обоснования — в ТЗ и ADR.
+Go 1.27 · PostgreSQL 19 + PostGIS 3.7 · React 19.3 + TypeScript · Canvas/WebGL для дерева · Docker Compose. Telegram Mini App и bot используют тот же API. ИИ/OCR — отдельный Python-worker. Подробности и обоснования — в [архитектуре](docs/architecture/overview.md) и [ADR](docs/adr/decisions.md).
+
+## Этапы
+
+| Этап | Результат |
+|---|---|
+| Phase 1 — Core | Персоны, семьи, связи, события, интерактивное дерево, несколько деревьев, роли и приватность, история, backup, базовый PDF/SVG |
+| Phase 2 — Research | Источники и доказательства, архивы и документы, исторические места и карта, Immich, первые инструменты исследователя |
+| Phase 3 — Collaboration & AI | Мастер-ветви, подписки и синхронизация, конфликты, Telegram, OCR/HTR/STT/LLM с подтверждением человеком |
+| Phase 4 — Publishing | Публичные деревья, родословные книги, расширенный PDF/SVG, библиография, шаблоны публикаций |
+| Phase 5 — Ecosystem | Архивные интеграции, внешние исследовательские сервисы, Photo Lab, расширенные алгоритмы доказательств |
+
+## Об авторе
+
+LINORIAN — открытый проект авторской технологической экосистемы **HORHI**. HORHI даёт проекту происхождение и инженерную среду, LINORIAN остаётся самостоятельным продуктом со своей идентичностью и сообществом.
+
+## English
+
+**LINORIAN — Family & Lineage.**
+
+*Explore your lineage. Preserve your heritage.*
+
+LINORIAN is an open-source Genealogical Knowledge Management System (GKMS). It goes beyond traditional family tree builders by connecting people, relationships, historical events, facts, sources, evidence, places, documents and media into a structured genealogical knowledge base.
+
+Built for genealogical research, collaborative family history and long-term preservation of historical knowledge.
+
+- Evidence-based genealogy
+- Source and citation management
+- Privacy and data ownership
+- Collaborative research
+- Human-approved AI assistance
+- Self-hosted deployment
+- Open and extensible architecture
+
+**LINORIAN is more than a family tree. It is a knowledge base for generations.**
+
+An open-source project by HORHI.
 
 ## Лицензия
 
-Рекомендация ТЗ — AGPL-3.0-or-later; юридическое утверждение до публичного релиза не выполнено (см. OD в ТЗ).
+GNU AGPL-3.0-or-later — см. [LICENSE](LICENSE). До публичного релиза в репозиторий должен быть добавлен полный официальный текст лицензии; текущий файл — уведомление о выбранной лицензии.

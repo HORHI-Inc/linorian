@@ -17,7 +17,7 @@ $checks = @(
 $missing = New-Object System.Collections.Generic.List[string]
 $present = New-Object System.Collections.Generic.List[string]
 
-Write-Host "Окружение HORHI Genealogy" -ForegroundColor White
+Write-Host "Окружение LINORIAN" -ForegroundColor White
 Write-Host ""
 
 foreach ($c in $checks) {

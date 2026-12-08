@@ -1,6 +1,6 @@
 # EP-001 — Фундамент: окружение, каркас, миграции, health, CI
 
-Статус: готова к работе · Автор: lead · Дата: 2026-12-08 · Связанные требования: NFR-12, NFR-13, FR-048
+Статус: готова к работе · Автор: lead · Дата: 2026-12-08 · Связанные требования: NFR-005, NFR-010, FR-026
 
 ## 1. Цель и границы
 
@@ -12,26 +12,27 @@
 
 Владелец не отвечал отдельно; приняты умолчания из ТЗ, каждое помечено.
 
-- **Модуль Go:** `github.com/HORHI-Inc/horhi-genealogy` — по умолчанию (организация из других проектов). Переименование до первого пуша дешево.
-- **Раскладка:** `cmd/api`, `cmd/worker`, `internal/<модуль>`, `web/`, `db/migrations`, `deploy/`. Соответствует модульному монолиту из ADR-001.
-- **Миграции:** `goose` (SQL-файлы + embed), каталог `db/migrations`. По умолчанию.
+- **Модуль Go:** `github.com/HORHI-Inc/linorian` — рабочее имя до появления удалённого репозитория; переименование до первого пуша дешево.
+- **Раскладка:** `apps/api/cmd/api`, `apps/api/internal/<модуль>`, `apps/web/`, `infrastructure/migrations`, `infrastructure/docker`. Соответствует монорепозиторию (§9 бренд-паспорта) и модульному монолиту из ADR-001.
+- **Миграции:** `goose` (SQL-файлы + embed), каталог `infrastructure/migrations`. По умолчанию.
 - **Конфигурация:** только `.env` / переменные окружения, без конфиг-файлов в репозитории (NFR-12).
 - **PostgreSQL:** 19 + PostGIS 3.7 по ТЗ; если на образе не собирается — 18 с записью в ADR (открытый риск из PLAN).
 - **Auth:** каркас сессий (cookie + серверное хранилище) за флагом; MFA — следующим этапом.
 - **Версия Go:** 1.27 по ТЗ; если в системе другая — фиксируем фактическую в `go.mod` и записываем отклонение.
+- **Оболочка:** Windows PowerShell 5.1 без PowerShell 7; гейт запускается через `scripts\gate.cmd` (обёртка с `-ExecutionPolicy Bypass`), в CI — `pwsh`.
 
 ## 3. Шаги
 
 1. **Тулчейн.** Установить Go и Docker, зафиксировать версии в `docs/setup.md`. Без этого шага остальное не проверяется: гейт пропускает отсутствующие инструменты и зелёный результат ничего не значит.
-2. **Каркас Go.** `go.mod`, `cmd/api/main.go` (HTTP-сервер, graceful shutdown, таймауты), `internal/platform/config` (чтение env, дефолты, валидация), `internal/platform/httpx` (JSON-ответы и ошибки), `internal/platform/healthz` (`GET /healthz` с версией и статусом БД).
+2. **Каркас Go.** `go.mod`, `apps/api/cmd/api/main.go` (HTTP-сервер, graceful shutdown, таймауты), `apps/api/internal/platform/config` (чтение env, дефолты, валидация), `apps/api/internal/platform/httpx` (JSON-ответы и ошибки), `apps/api/internal/platform/healthz` (`GET /healthz` с версией и статусом БД).
 3. **Compose.** `compose.yaml`: `postgres` (PostGIS, volume, healthcheck) и закомментированные места для `api`, `worker`, `web`. `.env.example` со всеми переменными.
-4. **Миграции.** `db/migrations/00001_init.sql` — служебная схема (`schema_version` не нужна: goose ведёт свою), плюс `00002_app_user.sql` и `00003_tree.sql` минимально: пользователь, дерево, участие. Откат обязателен.
-5. **CI.** `.github/workflows/ci.yml`: гоняет `scripts/gate.ps1` на windows-latest, Go и Node ставятся условно (если есть `go.mod` / `web/package.json`).
+4. **Миграции.** `infrastructure/migrations/00001_init.sql` — служебная схема (`schema_version` не нужна: goose ведёт свою), плюс `00002_app_user.sql` и `00003_tree.sql` минимально: пользователь, дерево, участие. Откат обязателен.
+5. **CI.** `.github/workflows/ci.yml`: гоняет `scripts/check-docs.ps1` и `scripts/gate.ps1` на windows-latest, Go и Node ставятся условно (если есть `go.mod` / `apps/web/package.json`).
 6. **Документы.** `docs/setup.md` (как поднять), обновление `BOARD.md`, `README.md` (первые команды).
 
 ## 4. Критерии готовности
 
-- [ ] `pwsh -File scripts/gate.ps1` — зелёный, и в выводе **нет** пропусков «Go не найден» / «docker не найден»: инструменты установлены.
+- [ ] Гейт зелёный, и в выводе **нет** пропусков «Go не найден» / «docker не найден»: инструменты установлены.
 - [ ] `go vet ./...` и `go test ./...` проходят; есть хотя бы один тест на `/healthz`.
 - [ ] `GET /healthz` на запущенном API отвечает `{"status":"ok","version":"..."}` за < 100 мс; при недоступной БД — `503` и понятная причина.
 - [ ] `docker compose up -d postgres` поднимает базу; `goose up` применяет миграции, `goose down` их откатывает на чистой базе без ошибок.
@@ -42,7 +43,7 @@
 
 - Доменная модель (персоны, семьи, события, факты) — только служебные таблицы пользователя и дерева.
 - Права, ACL, приватность — появятся в EP-002; здесь только каркас middleware.
-- `docs/requirements.md` и ADR не меняются; если понадобится отступление (например, PG 18), это новый ADR.
+- `docs/requirements/` и ADR не меняются; если понадобится отступление (например, PG 18), это новый ADR.
 
 ## 6. Владение файлами
 
@@ -50,9 +51,9 @@
 
 | Часть | Ветка | Файлы |
 |---|---|---|
-| tests | `ep/001/tests` | `internal/platform/healthz/*_test.go`, `internal/platform/config/*_test.go` |
-| api | `ep/001/api` | `go.mod`, `cmd/api/**`, `internal/platform/**` |
-| infra | `ep/001/infra` | `compose.yaml`, `.env.example`, `db/migrations/**`, `Dockerfile` |
+| tests | `ep/001/tests` | `apps/api/internal/platform/healthz/*_test.go`, `apps/api/internal/platform/config/*_test.go` |
+| api | `ep/001/api` | `go.mod`, `apps/api/cmd/api/**`, `apps/api/internal/platform/**` |
+| infra | `ep/001/infra` | `compose.yaml`, `.env.example`, `infrastructure/migrations/**`, `infrastructure/docker/**` |
 | ci/docs | `ep/001/ci` | `.github/workflows/ci.yml`, `docs/setup.md`, `README.md`, `BOARD.md` |
 
 ## 7. Журнал
@@ -61,3 +62,4 @@
 |---|---|---|
 | 2026-12-08 | создана | lead |
 | 2026-12-08 | выяснено: Go и Docker в системе отсутствуют, установка — шаг 1 | lead |
+| 2026-12-08 | раскладка переведена на монорепозиторий `apps/` + `infrastructure/`; модуль Go переименован в `linorian` | lead |

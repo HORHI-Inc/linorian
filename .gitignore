@@ -6,17 +6,50 @@
 *.pem
 secrets/
 
+# приватные генеалогические данные (никогда не коммитить)
+*.ged
+*.gedcom
+*.gramps
+*.ftm
+*.ftmb
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.zip
+*.7z
+*.rar
+*.bak
+*.dump
+*.sql.gz
+private-data/
+data/private/
+imports/private/
+private-imports/
+media/private/
+photos/private/
+documents/private/
+audio/private/
+
 # сборочное и зависимости
 bin/
 dist/
+build/
+coverage/
 node_modules/
 *.exe
+*.test
+*.out
 
 # локальные данные стенда: БД, файлы, логи
 data/
 media/
+storage/
+uploads/
 logs/
 *.log
+.cache/
+.ai-cache/
 
 # worktree воркеров
 wt/

@@ -26,7 +26,7 @@
 
 Каждый пункт проверяется командой или наблюдением, а не «на глаз».
 
-- [ ] Гейт `pwsh -File scripts/gate.ps1` без новых поломок.
+- [ ] Гейт `pwsh -File scripts/gate.ps1` (или `scripts\gate.cmd`) без новых поломок.
 - [ ] <конкретный тест/сценарий, который должен позеленеть>
 - [ ] Приватность: <что проверили — поиск, API, экспорт, промпт>
 - [ ] Миграция применяется и откатывается на чистой БД.
@@ -41,9 +41,9 @@
 
 | Часть | Ветка | Файлы |
 |---|---|---|
-| tests | `ep/NNN/tests` | `…_test.go`, `web/src/**/*.test.ts` |
-| api | `ep/NNN/api` | `internal/<модуль>/...` |
-| web | `ep/NNN/web` | `web/src/...` |
+| tests | `ep/NNN/tests` | `apps/api/**/*_test.go`, `apps/web/src/**/*.test.ts` |
+| api | `ep/NNN/api` | `apps/api/internal/<модуль>/...` |
+| web | `ep/NNN/web` | `apps/web/src/...` |
 
 ## 7. Журнал
 

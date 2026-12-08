@@ -17,16 +17,20 @@ jobs:
           go-version-file: go.mod
 
       - name: Node
-        if: hashFiles('web/package.json') != ''
+        if: hashFiles('apps/web/package.json') != ''
         uses: actions/setup-node@v4
         with:
           node-version: '24'
 
       - name: Зависимости фронтенда
-        if: hashFiles('web/package.json') != ''
+        if: hashFiles('apps/web/package.json') != ''
         shell: pwsh
         run: |
-          if (Test-Path web/package-lock.json) { npm --prefix web ci } else { npm --prefix web install }
+          if (Test-Path apps/web/package-lock.json) { npm --prefix apps/web ci } else { npm --prefix apps/web install }
+
+      - name: Ссылки в документации
+        shell: pwsh
+        run: ./scripts/check-docs.ps1
 
       - name: Гейт
         shell: pwsh
