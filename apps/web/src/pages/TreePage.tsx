@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { getTree, listPersons } from '../api/client';
+import type { Person, TreeWithRole } from '../api/types';
+import { humanErrorMessage } from '../lib/errors';
+import { ROLE_LABELS } from '../lib/labels';
+import { personDisplayName, personInitials, personLifespan } from '../lib/person';
+
+/**
+ * Страница дерева: список персон и точка входа в карточку.
+ * Визуализация (canvas) — следующий этап, пока здесь только данные.
+ */
+export function TreePage() {
+  const { treeId } = useParams<{ treeId: string }>();
+  const [tree, setTree] = useState<TreeWithRole | null>(null);
+  const [persons, setPersons] = useState<Person[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [addHint, setAddHint] = useState(false);
+
+  const load = useCallback(async () => {
+    if (treeId === undefined) {
+      setError('Не указан идентификатор дерева.');
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const [loadedTree, loadedPersons] = await Promise.all([
+        getTree(treeId),
+        listPersons(treeId),
+      ]);
+      setTree(loadedTree);
+      setPersons(loadedPersons);
+    } catch (cause) {
+      setError(humanErrorMessage(cause, 'Не удалось загрузить дерево.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [treeId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <div className="page">
+      <nav className="breadcrumbs" aria-label="Навигационная цепочка">
+        <Link to="/trees">Мои деревья</Link>
+        <span aria-hidden="true">/</span>
+        <span>{tree?.name ?? 'Дерево'}</span>
+      </nav>
+
+      <header className="page-header page-header--split">
+        <div>
+          <p className="eyebrow">Дерево</p>
+          <h1>{tree?.name ?? 'Дерево'}</h1>
+          {tree !== null && (
+            <p className="muted">
+              Ваша роль: <span className="badge badge--soft">{ROLE_LABELS[tree.role]}</span>
+            </p>
+          )}
+        </div>
+        <div className="page-actions">
+          <button
+            className="button button--primary"
+            type="button"
+            onClick={() => setAddHint((value) => !value)}
+          >
+            Добавить персону
+          </button>
+        </div>
+      </header>
+
+      {addHint && (
+        <p className="alert alert--info" role="status">
+          Добавление персон появится в следующей части: форма и API уже
+          готовятся. Пока дерево показывает только сохранённые персоны.
+        </p>
+      )}
+
+      {loading && (
+        <p className="state" role="status">
+          Загружаем дерево…
+        </p>
+      )}
+
+      {!loading && error !== null && (
+        <div className="alert alert--error" role="alert">
+          <p>{error}</p>
+          <div className="alert-actions">
+            <button className="button button--ghost" type="button" onClick={() => void load()}>
+              Повторить
+            </button>
+            <Link className="button button--ghost" to="/trees">
+              ← К деревьям
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {!loading && error === null && (
+        <section aria-labelledby="persons-title">
+          <div className="section-header">
+            <h2 id="persons-title">Персоны</h2>
+            <span className="count-badge">{persons.length}</span>
+          </div>
+
+          {persons.length === 0 ? (
+            <div className="empty-state">
+              <h3>В дереве пока нет персон</h3>
+              <p>
+                Следующий шаг — добавить первую персону. До этого дереву нечего
+                показать.
+              </p>
+            </div>
+          ) : (
+            <ul className="person-list">
+              {persons.map((person) => (
+                <li key={person.id}>
+                  <Link className="person-row" to={`/persons/${person.id}`}>
+                    <span className="avatar avatar--small" aria-hidden="true">
+                      {personInitials(person)}
+                    </span>
+                    <span className="person-row-main">
+                      <span className="person-row-name">{personDisplayName(person)}</span>
+                      <span className="person-row-dates">{personLifespan(person) || 'Даты неизвестны'}</span>
+                    </span>
+                    <span className="person-row-arrow" aria-hidden="true">
+                      →
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <p className="muted footnote">
+        Визуализация дерева на Canvas появится отдельным этапом. Сейчас страница
+        показывает каркас данных: персоны и переходы в карточки.
+      </p>
+    </div>
+  );
+}
