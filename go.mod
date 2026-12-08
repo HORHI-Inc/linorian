@@ -3,6 +3,7 @@ module github.com/HORHI-Inc/linorian
 go 1.27.5
 
 require (
+	github.com/go-pdf/fpdf v0.9.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/pressly/goose/v3 v3.30.2
