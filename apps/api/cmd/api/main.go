@@ -15,10 +15,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/HORHI-Inc/linorian/apps/api/internal/api"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/config"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/db"
-	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/healthz"
-	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/httpx"
 )
 
 // version подставляется при сборке: -ldflags "-X main.version=...".
@@ -49,16 +48,15 @@ func run() error {
 	}
 	defer pool.Close()
 
-	mux := http.NewServeMux()
-	health := healthz.New(version, pool)
-	health.Log = logger
-	mux.Handle("GET /healthz", health)
-
-	handler := httpx.Chain(mux,
-		httpx.RequestID(),
-		httpx.Recoverer(logger),
-		httpx.AccessLog(logger),
-	)
+	handler, err := api.NewRouter(api.Deps{
+		Cfg:     cfg,
+		Pool:    pool,
+		Version: version,
+		Logger:  logger,
+	})
+	if err != nil {
+		return err
+	}
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
