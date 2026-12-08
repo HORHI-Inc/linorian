@@ -8,6 +8,16 @@
 
 Этап 0 (Foundation) не начат. Проект заведён по [архитектуре и ТЗ v0.1](docs/architecture/TZ-v0.1.docx); что делается и что ждёт решения — на [доске](BOARD.md).
 
+## Быстрый старт
+
+```
+copy .env.example .env          # заполнить POSTGRES_PASSWORD и SESSION_SECRET
+docker compose up -d postgres   # база с PostGIS
+pwsh -File scripts/gate.ps1     # гейт: сборка, тесты, typecheck, compose
+```
+
+Перед этим нужны Go и Docker — состав окружения и точные команды установки в [docs/setup.md](docs/setup.md).
+
 ## Что где лежит
 
 | Путь | Что внутри |

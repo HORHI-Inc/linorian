@@ -1,0 +1,60 @@
+# Compose-контур HORHI Genealogy.
+# MVP: один узел. api/worker/web подключаются по мере появления кода —
+# их сервисы закомментированы, чтобы `docker compose config` не падал
+# на отсутствующих Dockerfile.
+#
+#   docker compose up -d postgres
+#   docker compose --profile tools run --rm goose up
+#
+# Версия PostGIS проверяется при первом запуске: при несовместимости
+# с PostgreSQL 19 берём 18 и фиксируем это ADR.
+
+name: horhi-genealogy
+
+services:
+  postgres:
+    image: postgis/postgis:19-3.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-genealogy}
+      POSTGRES_USER: ${POSTGRES_USER:-genealogy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD не задан}
+      TZ: ${TZ:-UTC}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+
+  # api:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   env_file: .env
+  #   ports:
+  #     - "${APP_PORT:-8080}:8080"
+  #   restart: unless-stopped
+
+  # worker:
+  #   build: { context: ., dockerfile: Dockerfile }
+  #   command: ["/app/worker"]
+  #   depends_on:
+  #     postgres: { condition: service_healthy }
+  #   env_file: .env
+
+  # web:
+  #   build: { context: ./web, dockerfile: Dockerfile }
+  #   ports: ["${WEB_PORT:-3000}:3000"]
+
+volumes:
+  pgdata:
