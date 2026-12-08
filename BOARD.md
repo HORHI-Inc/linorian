@@ -33,13 +33,12 @@
 
 | ID | Задача | Спека | Блокер |
 |---|---|---|---|
-| — | — | — | — |
+| ENV-1 | Установить Docker Desktop с WSL2 и проверить `docker compose up -d postgres`, PostGIS и `postgis_version()` | [EP-001](docs/specs/EP-001-foundation.md) | требует прав администратора и перезагрузки; до установки миграции и API проверены на локальном PostgreSQL 19.0 |
 
 ## В работе
 
 | ID | Задача | Спека | Ветка | Воркер | Попытка |
 |---|---|---|---|---|---|
-| EP-001 | Фундамент: окружение, каркас API, миграции, health, CI | [EP-001](docs/specs/EP-001-foundation.md) | `ep/001/infra`, `ep/001/api`, `ep/001/tests`, `ep/001/ci` | LIN | 1 |
 
 ## Приёмка
 
@@ -50,6 +49,7 @@
 
 | ID | Задача | Спека | Дата |
 |---|---|---|---|
+| EP-001 | Фундамент: окружение, каркас API, миграции, health, CI | [EP-001](docs/specs/EP-001-foundation.md) | 2026-12-08 |
 | EP-002 | Актуализация документации под LINORIAN, переименование, каркас монорепозитория | [EP-002](docs/specs/EP-002-linorian-docs.md) | 2026-12-08 |
 | EP-003 | ТЗ v0.3: актуализация, единая нумерация версий, .docx для владельца | [EP-003](docs/specs/EP-003-tz-v0.3.md) | 2026-12-08 |
 
@@ -60,11 +60,15 @@
 | Что | Состояние | Дата | Источник |
 |---|---|---|---|
 | Git-репозиторий | есть, ветка `main`, remote не настроен | 2026-12-08 | `git status` |
-| Гейт | зелёный: `go vet`, `go test`, `docker compose config`, `docs links`; пропущен только фронтенд | 2026-12-08 | `scripts/gate.ps1` с полным PATH |
-| Ссылки в документации | 243 относительные ссылки в 80 markdown-файлах, битых 0 | 2026-12-08 | `scripts/check-docs.ps1` |
+| Гейт | зелёный на `main`: `go vet`, `go test`, `go build`, `docker compose config`, `docs links`; пропущен только фронтенд (нет `apps/web/package.json`) | 2026-12-08 | `scripts\gate.cmd` с полным PATH |
+| Тесты backend | 4 теста `/healthz` (ok, 503, таймаут, 405) и 7 верхнеуровневых тестов конфигурации, включая табличные | 2026-12-08 | `go test ./...` |
+| API | `GET /healthz` — `200 {"status":"ok","version":"dev"}` за 5–6 мс; при недоступной БД — `503 {"status":"unavailable","reason":"database"}`, подробности только в логе | 2026-12-08 | `go run ./apps/api/cmd/api`, `curl` |
+| Миграции | `goose` и `cmd/migrate`: три миграции применяются и откатываются на чистой базе, версия 3 → 0 → 3 без ошибок | 2026-12-08 | `goose`, `go run ./apps/api/cmd/migrate` на PostgreSQL 19.0 |
+| База в Compose | `postgis/postgis:19-3.7` объявлена, `docker compose config` проходит; `docker compose up -d postgres` не проверен — нет демона Docker | 2026-12-08 | `docker compose config`, `docker compose up` |
+| Ссылки в документации | 248 относительных ссылок в 80 markdown-файлах, битых 0 | 2026-12-08 | `scripts/check-docs.ps1` |
 | Техническое задание | v0.3: Markdown в `docs/architecture/`, `.docx` в корне; прошлые редакции в архиве | 2026-12-08 | `docs/VERSIONS.md` |
-| Окружение | Git 2.56.1, Go 1.27.5, Node 24.20.0, npm 11.19.0, Docker CLI 29.10.1; Docker Desktop не установлен, PowerShell 7 нет | 2026-12-08 | `go version`, `docker --version`, `docs/setup.md` |
-| Прикладной код | каркас API: конфигурация из env, `GET /healthz`, пул pgx, goose-миграции, тесты конфигурации и healthz | 2026-12-08 | `git log`, `go test ./...` |
+| Окружение | Git 2.56.1, Go 1.27.5, Node 24.20.0, npm 11.19.0, Docker CLI 29.10.1 + Compose 5.8.1, goose 3.30.2; Docker Desktop и PowerShell 7 нет | 2026-12-08 | `go version`, `docker --version`, `docs/setup.md` |
+| Прикладной код | каркас API: конфигурация из env и `.env`, `GET /healthz`, пул pgx, встроенные goose-миграции, `cmd/migrate` | 2026-12-08 | `git log`, `go test ./...` |
 | CI | описан, фактически не запускался: нет remote | 2026-12-08 | `.github/workflows/ci.yml` |
 
 ## Журнал обновления доски
@@ -75,3 +79,4 @@
 | 2026-12-08 | EP-002: документация актуализирована по пакету v0.3, продукт переименован в LINORIAN, создан каркас монорепозитория, добавлена проверка ссылок в гейт |
 | 2026-12-08 | EP-003: ТЗ актуализировано до v0.3 и собрано в .docx, версии всех документов выровнены, добавлены конвертеры docx↔md и реестр версий, «Цех» сверен с инструкцией |
 | 2026-12-08 | EP-001 взята в работу (LIN): Go 1.27.5 и Docker CLI установлены, Docker Desktop ждёт установки владельцем |
+| 2026-12-08 | EP-001 готова: каркас API с `/healthz`, обратимые миграции goose, Compose с API, гейт и CI; `docker compose up` ждёт Docker Desktop (ENV-1) |
