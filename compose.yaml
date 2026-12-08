@@ -26,7 +26,10 @@ services:
     ports:
       - "${POSTGRES_EXPOSE_PORT:-5432}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # PostgreSQL 18+ хранит данные в /var/lib/postgresql/<major>/docker и
+      # требует монтировать родительский каталог, а не .../data: иначе образ
+      # видит чужой том и отказывается стартовать.
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s

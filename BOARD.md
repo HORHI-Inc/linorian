@@ -36,9 +36,7 @@
 
 ## Ожидают
 
-| ID | Задача | Спека | Блокер |
-|---|---|---|---|
-| ENV-1 | Включить WSL2 (`wsl --install`, нужны права администратора и перезагрузка), запустить Docker Desktop и проверить `docker compose up -d postgres`, PostGIS и `postgis_version()` | [EP-001](docs/specs/EP-001-foundation.md) | Docker Desktop установлен 2026-12-08, но WSL2 в системе не установлен, поэтому демон не стартует. До этого миграции и API проверены на локальном PostgreSQL 19.0 |
+Ожидающих задач нет: фундамент и M1 закрыты, следующая работа — M2 (персоны и связи).
 
 ## В работе
 
@@ -66,13 +64,13 @@
 |---|---|---|---|
 | Git-репозиторий | GitHub `HORHI-Inc/linorian` (приватный), ветка `main`, remote `origin` по SSH | 2026-12-08 | `git remote -v`, `gh repo view` |
 | Гейт | зелёный на `main`: `go vet`, `go test`, `go build`, `docker compose config`, `docs links`; пропущен только фронтенд (нет `apps/web/package.json`) | 2026-12-08 | `scripts\gate.cmd` с полным PATH |
-| Тесты backend | 136 тестов: 106 проходят без базы, 29 интеграционных пропускаются без `DATABASE_URL`, 0 падений; с временной PostgreSQL 19 проходят все | 2026-12-08 | `go test ./...`, `DATABASE_URL=… go test ./...` |
-| API | `/healthz`, `/api/v1/auth/*`, `/users/me`, деревья, участники и приглашения смонтированы в одном роутере; без сессии защищённые маршруты отвечают 401 | 2026-12-08 | `go test ./apps/api/internal/api`, `go run ./apps/api/cmd/api` |
+| Тесты backend | 136 тестов: 106 без базы, 29 интеграционных; с базой в Compose проходят все 136, падений нет | 2026-12-08 | `DATABASE_URL=… go test ./...` |
+| API | Роутер и все маршруты M1; смоук на живом стенде пройден: регистрация, вход, дерево, приглашение и принятие, 403 у редактора, 401 без сессии | 2026-12-08 | `scripts/smoke.ps1` |
 | Миграции | Пять миграций: up до версии 5, down до 0 и снова up без ошибок; сессии, приглашения, неизменяемый аудит, роли | 2026-12-08 | `go run ./apps/api/cmd/migrate` на PostgreSQL 19.0 |
-| База в Compose | `postgis/postgis:19-3.7` объявлена, `docker compose config` проходит; `docker compose up -d postgres` не проверен — нет демона Docker | 2026-12-08 | `docker compose config`, `docker compose up` |
+| База в Compose | Контейнер `postgis/postgis:19-3.7` поднят и healthy; PostgreSQL 19.0, PostGIS 3.7, миграции применены | 2026-12-08 | `docker compose ps`, `postgis_version()` |
 | Ссылки в документации | 272 относительные ссылки в 84 markdown-файлах, битых 0 | 2026-12-08 | `scripts/check-docs.ps1` |
 | Техническое задание | v0.3: Markdown в `docs/architecture/`, `.docx` в корне; прошлые редакции в архиве | 2026-12-08 | `docs/VERSIONS.md` |
-| Окружение | Git 2.56.1, Go 1.27.5, Node 24.20.0, npm 11.19.0, Docker CLI + Docker Desktop 4.102.0, PowerShell 7.7.0, PostgreSQL 19 для локальных проверок; WSL2 не установлен | 2026-12-08 | `go version`, `docker --version`, `pwsh -v`, `docs/setup.md` |
+| Окружение | Git 2.56.1, Go 1.27.5, Node 24.20.0, npm 11.19.0, Docker Desktop 4.102.0 с WSL2, PowerShell 7.7.0, PostgreSQL 19 + PostGIS 3.7 в контейнере | 2026-12-08 | `docker info`, `postgis_version()`, `docs/setup.md` |
 | Прикладной код | каркас API: конфигурация из env и `.env`, `GET /healthz`, пул pgx, встроенные goose-миграции, `cmd/migrate` | 2026-12-08 | `git log`, `go test ./...` |
 | CI | GitHub Actions `gate`: первый прогон на `main` зелёный, 2 мин 06 с (run 48147949503) | 2026-12-08 | `gh run list` |
 
@@ -89,3 +87,4 @@
 | 2026-12-08 | EP-004 взята в работу: 4 части параллельно (миграции, identity, деревья, приглашения), затем wiring и docs |
 | 2026-12-08 | EP-004: влиты миграции сессий/приглашений/аудита, журнал аудита, identity (argon2id, сессии) и деревья с ролями; гейт зелёный после каждого merge, запушено |
 | 2026-12-08 | EP-004 готова: приглашения, роутер и OpenAPI 0.4.0 слиты; на временной PostgreSQL 19 проверены up/down всех миграций и полный прогон тестов с базой; найдены и исправлены два дефекта аудита (uuid, FK обнулял историю) |
+| 2026-12-08 | WSL2 и Docker Desktop подняты: PostGIS 3.7 на PostgreSQL 19 в Compose, миграции применены, все 136 тестов с базой зелёные, смоук API пройден; исправлен том PostgreSQL 18+ в `compose.yaml` |
