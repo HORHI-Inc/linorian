@@ -38,12 +38,13 @@
 
 | ID | Задача | Спека | Блокер |
 |---|---|---|---|
-| ENV-1 | Запустить Docker Desktop и проверить `docker compose up -d postgres`, PostGIS и `postgis_version()` | [EP-001](docs/specs/EP-001-foundation.md) | Docker Desktop установлен 2026-12-08; демон ещё не запущен — нужен первый старт и, возможно, перезагрузка. До этого миграции и API проверены на локальном PostgreSQL 19.0 |
+| ENV-1 | Включить WSL2 (`wsl --install`, нужны права администратора и перезагрузка), запустить Docker Desktop и проверить `docker compose up -d postgres`, PostGIS и `postgis_version()` | [EP-001](docs/specs/EP-001-foundation.md) | Docker Desktop установлен 2026-12-08, но WSL2 в системе не установлен, поэтому демон не стартует. До этого миграции и API проверены на локальном PostgreSQL 19.0 |
 
 ## В работе
 
 | ID | Задача | Спека | Ветка | Воркер | Попытка |
 |---|---|---|---|---|---|
+| EP-004 | Личность, деревья и доступ (M1) | [EP-004](docs/specs/EP-004-access-and-trees.md) | `ep/004/*` | migrations, identity, trees, invitations (4 параллельно) | 1/3 |
 
 ## Приёмка
 
@@ -64,7 +65,7 @@
 
 | Что | Состояние | Дата | Источник |
 |---|---|---|---|
-| Git-репозиторий | есть, ветка `main`, remote не настроен | 2026-12-08 | `git status` |
+| Git-репозиторий | GitHub `HORHI-Inc/linorian` (приватный), ветка `main`, remote `origin` по SSH | 2026-12-08 | `git remote -v`, `gh repo view` |
 | Гейт | зелёный на `main`: `go vet`, `go test`, `go build`, `docker compose config`, `docs links`; пропущен только фронтенд (нет `apps/web/package.json`) | 2026-12-08 | `scripts\gate.cmd` с полным PATH |
 | Тесты backend | 4 теста `/healthz` (ok, 503, таймаут, 405) и 7 верхнеуровневых тестов конфигурации, включая табличные | 2026-12-08 | `go test ./...` |
 | API | `GET /healthz` — `200 {"status":"ok","version":"dev"}` за 5–6 мс; при недоступной БД — `503 {"status":"unavailable","reason":"database"}`, подробности только в логе | 2026-12-08 | `go run ./apps/api/cmd/api`, `curl` |
@@ -74,7 +75,7 @@
 | Техническое задание | v0.3: Markdown в `docs/architecture/`, `.docx` в корне; прошлые редакции в архиве | 2026-12-08 | `docs/VERSIONS.md` |
 | Окружение | Git 2.56.1, Go 1.27.5, Node 24.20.0, npm 11.19.0, Docker CLI 29.10.1 + Compose 5.8.1, goose 3.30.2; Docker Desktop и PowerShell 7 нет | 2026-12-08 | `go version`, `docker --version`, `docs/setup.md` |
 | Прикладной код | каркас API: конфигурация из env и `.env`, `GET /healthz`, пул pgx, встроенные goose-миграции, `cmd/migrate` | 2026-12-08 | `git log`, `go test ./...` |
-| CI | описан, фактически не запускался: нет remote | 2026-12-08 | `.github/workflows/ci.yml` |
+| CI | GitHub Actions `gate`: первый прогон на `main` зелёный, 2 мин 06 с (run 48147949503) | 2026-12-08 | `gh run list` |
 
 ## Журнал обновления доски
 
@@ -85,3 +86,5 @@
 | 2026-12-08 | EP-003: ТЗ актуализировано до v0.3 и собрано в .docx, версии всех документов выровнены, добавлены конвертеры docx↔md и реестр версий, «Цех» сверен с инструкцией |
 | 2026-12-08 | EP-001 взята в работу (LIN): Go 1.27.5 и Docker CLI установлены, Docker Desktop ждёт установки владельцем |
 | 2026-12-08 | EP-001 готова: каркас API с `/healthz`, обратимые миграции goose, Compose с API, гейт и CI; `docker compose up` ждёт Docker Desktop (ENV-1) |
+| 2026-12-08 | Репозиторий опубликован: GitHub `HORHI-Inc/linorian` (приватный), CI зелёный; Docker Desktop установлен, ждёт WSL2 (ENV-1) |
+| 2026-12-08 | EP-004 взята в работу: 4 части параллельно (миграции, identity, деревья, приглашения), затем wiring и docs |
