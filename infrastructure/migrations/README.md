@@ -2,7 +2,7 @@
 
 Версионируемые миграции PostgreSQL LINORIAN (goose, SQL-файлы), применяемые и откатываемые на чистой базе.
 
-**Статус:** не начат. Первые служебные миграции появляются по [EP-001](../../docs/specs/EP-001-foundation.md); доменные — по этапам M2–M4.
+**Статус:** первые служебные миграции готовы по [EP-001](../../docs/specs/EP-001-foundation.md): `00001_init` (триггер `updated_at`), `00002_app_user`, `00003_tree`; доменные — по этапам M2–M4. PostGIS пока не включается: в EP-001 нет геометрии, расширение появится вместе со справочником мест.
 
 ## Правила
 
@@ -13,9 +13,18 @@
 
 ## Команды
 
+CLI goose (каталог и строка подключения задаются явно):
+
 ```
 goose -dir infrastructure/migrations postgres "$env:DATABASE_URL" up
 goose -dir infrastructure/migrations postgres "$env:DATABASE_URL" down
+```
+
+Без CLI, из образа API (миграции встроены через `embed.go` и `apps/api/cmd/migrate`):
+
+```
+docker compose --profile tools run --rm migrate up
+docker compose --profile tools run --rm migrate down
 ```
 
 ## Границы

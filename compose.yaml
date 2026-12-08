@@ -1,13 +1,16 @@
 # Compose-контур LINORIAN.
-# MVP: один узел. api/worker/web подключаются по мере появления кода —
-# их сервисы закомментированы, чтобы `docker compose config` не падал
-# на отсутствующих Dockerfile.
+# MVP: один узел. postgres и api поднимаются этим файлом; worker и web
+# подключаются по мере появления кода — их сервисы закомментированы, чтобы
+# `docker compose config` не падал на отсутствующих Dockerfile.
 #
+#   copy .env.example .env      # заполнить POSTGRES_PASSWORD, SESSION_SECRET
 #   docker compose up -d postgres
-#   docker compose --profile tools run --rm goose up
+#   docker compose --profile tools run --rm migrate up
+#   docker compose up -d api
+#   docker compose ps
 #
 # Версия PostGIS проверяется при первом запуске: при несовместимости
-# с PostgreSQL 19 берём 18 и фиксируем это ADR.
+# с PostgreSQL 19 берём 18 и фиксируем это новым ADR.
 
 name: linorian
 
@@ -21,7 +24,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD не задан}
       TZ: ${TZ:-UTC}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_EXPOSE_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -33,17 +36,60 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # api:
-  #   build:
-  #     context: .
-  #     dockerfile: infrastructure/docker/Dockerfile.api
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   env_file: .env
-  #   ports:
-  #     - "${APP_PORT:-8080}:8080"
-  #   restart: unless-stopped
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.api
+      args:
+        VERSION: ${APP_VERSION:-dev}
+    restart: unless-stopped
+    # .env не обязателен для валидации конфигурации (`docker compose config`)
+    # и для CI: без него сервис стартует с ошибкой конфигурации, а не молча.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Внутри compose-сети база доступна по имени сервиса и слушает 5432,
+      # независимо от того, какой порт опубликован на хост.
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    ports:
+      - "${APP_PORT:-8080}:${APP_PORT:-8080}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null \"http://127.0.0.1:$${APP_PORT}/healthz\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+
+  # Служебные команды схемы: миграции применяются отдельным запуском, а не
+  # на старте API. Пример: docker compose --profile tools run --rm migrate down
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.api
+      args:
+        VERSION: ${APP_VERSION:-dev}
+    entrypoint: ["/app/migrate"]
+    command: ["up"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
 
   # worker:
   #   build: { context: ., dockerfile: infrastructure/docker/Dockerfile.worker }
