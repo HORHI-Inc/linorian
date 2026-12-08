@@ -1,17 +1,26 @@
 openapi: 3.1.0
 info:
   title: LINORIAN API
-  version: 0.4.0
+  version: 0.5.0
   description: |
-    Контракт HTTP API LINORIAN версии 0.4.0 — этап M1 «Личность, деревья и доступ».
+    Контракт HTTP API LINORIAN версии 0.5.0 — этапы M1 «Личность, деревья и
+    доступ» и M2 «Ядро генеалогии L1».
 
-    В контракте только реализованные маршруты M1: учётные записи и сессии,
-    деревья, участие и роли. Маршруты приглашений зафиксированы по спеке
-    EP-004 §3.5 и включаются в API вместе с пакетом internal/invitations.
+    M1: учётные записи и сессии, деревья, участие, роли и приглашения.
+    M2: персоны и варианты имён, семейные союзы и партнёры, связи
+    родитель–ребёнок, события и участники, генеалогические даты, поиск по
+    именам, срез графа дерева и история изменений. В контракте только
+    реализованные маршруты; пути следующих этапов (источники, доказательства,
+    медиа, импорт, публикация) в него не входят.
 
     Аутентификация — cookie сессии `linorian_session`: HttpOnly, SameSite=Lax,
     Path=/, срок 30 дней, Secure при APP_ENV=prod. Все защищённые маршруты
     требуют действующей сессии; чужое дерево неотличимо от несуществующего (404).
+    M2 не меняет способ аутентификации.
+
+    Версия изменяемых сущностей M2 передаётся полем `version` в теле ответа:
+    оптимистичную проверку по нему поддерживают PATCH персоны и PATCH союза.
+    Заголовков ETag и If-Match в M2 нет.
 
     Ошибки — `application/json` в формате `{"error": {"code": "...", "message": "..."}}`
     (схема ErrorResponse). Переход на RFC 9457 Problem Details — отдельная задача;
@@ -33,6 +42,20 @@ tags:
     description: Участие в дереве и роли участников.
   - name: invitations
     description: Приглашения в дерево (контракт EP-004 §3.5).
+  - name: persons
+    description: Персоны дерева и варианты их имён (M2).
+  - name: families
+    description: Семейные союзы и их участники (M2).
+  - name: links
+    description: Связи родитель–ребёнок (M2).
+  - name: events
+    description: События и их участники (M2).
+  - name: search
+    description: Поиск персон по именам (M2).
+  - name: graph
+    description: Ограниченный срез графа дерева (M2).
+  - name: revisions
+    description: История изменений доменных сущностей (M2).
 security:
   - sessionCookie: []
 paths:
@@ -447,6 +470,954 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  # --- M2: ядро генеалогии L1 ---
+  /trees/{treeId}/persons:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [persons]
+      operationId: listPersons
+      summary: Персоны дерева
+      description: |
+        Возвращает страницу живых персон дерева без имён и событий, свежие
+        первыми. Доступно любой роли участия; посторонний получает 404.
+        `limit` по умолчанию 50, значения больше 200 подрезаются до 200;
+        `offset` пропускает записи. Отрицательные или нечисловые значения
+        дают 400 `validation_error`.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Размер страницы; 0 или отсутствие — 50, максимум 200.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 200
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          description: Число пропускаемых записей.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Страница персон и общее число живых персон дерева.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [persons]
+      operationId: createPerson
+      summary: Создать персону
+      description: |
+        Создаёт персону и её первое имя одной транзакцией. Первое имя всегда
+        становится предпочтительным, даже если `preferred` не задан. Нужно имя
+        или фамилия: пустое имя — 400. Требуются права `tree_admin` или
+        `editor`; посторонний получает 404, участник без прав — 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonCreate'
+      responses:
+        '201':
+          description: Персона создана; возвращается без имён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /persons/{personId}:
+    parameters:
+      - $ref: '#/components/parameters/PersonId'
+    get:
+      tags: [persons]
+      operationId: getPerson
+      summary: Персона с именами
+      description: |
+        Возвращает персону вместе с предпочтительным именем и всеми
+        вариантами имён (предпочтительное первым). Доступно любой роли
+        участия; посторонний и удалённая персона неотличимы — 404.
+      responses:
+        '200':
+          description: Персона с предпочтительным именем и списком имён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [persons]
+      operationId: updatePerson
+      summary: Изменить персону
+      description: |
+        Частичное изменение: меняются только переданные поля. Хотя бы одно из
+        полей `sex`, `livingStatus`, `visibility`, `notes` обязательно.
+        Поле `version` включает оптимистичную проверку: если оно задано и не
+        совпало с текущей версией, ответ — 409 `conflict`, данные не меняются.
+        При успехе `version` увеличивается на единицу. Заголовков If-Match и
+        ETag в M2 нет.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonUpdate'
+      responses:
+        '200':
+          description: Персона изменена; возвращается новая версия.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [persons]
+      operationId: deletePerson
+      summary: Удалить персону
+      description: |
+        Мягко удаляет персону: из API и списков она исчезает, строка в базе
+        остаётся, история сохраняется. Требуются права `tree_admin` или
+        `editor`. Повторное удаление и чужая персона — 404.
+      responses:
+        '204':
+          description: Персона удалена.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /persons/{personId}/names:
+    parameters:
+      - $ref: '#/components/parameters/PersonId'
+    get:
+      tags: [persons]
+      operationId: listPersonNames
+      summary: Имена персоны
+      description: |
+        Возвращает все варианты имени персоны: предпочтительное первым, затем
+        по порядку создания. Доступно любой роли участия.
+      responses:
+        '200':
+          description: Список имён персоны.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NameList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [persons]
+      operationId: addPersonName
+      summary: Добавить имя
+      description: |
+        Добавляет персоне ещё один вариант имени. При `preferred: true`
+        признак снимается с остальных имён. Требуются права `tree_admin` или
+        `editor`; непустые имя или фамилия обязательны.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonNameInput'
+      responses:
+        '201':
+          description: Имя добавлено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonName'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /names/{nameId}:
+    parameters:
+      - $ref: '#/components/parameters/NameId'
+    patch:
+      tags: [persons]
+      operationId: updatePersonName
+      summary: Изменить имя
+      description: |
+        Заменяет данные имени. Пустой `kind` сохраняет текущий тип; начертание
+        проверяется как при создании (нужно имя или фамилия). Если новое имя
+        отмечено предпочтительным, у остальных имён признак снимается.
+        Требуются права `tree_admin` или `editor`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonNameInput'
+      responses:
+        '200':
+          description: Имя изменено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonName'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [persons]
+      operationId: deletePersonName
+      summary: Удалить имя
+      description: |
+        Удаляет вариант имени физически. Если удалено предпочтительное имя,
+        предпочтительным становится самое старое из оставшихся. Требуются
+        права `tree_admin` или `editor`.
+      responses:
+        '204':
+          description: Имя удалено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/family-unions:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [families]
+      operationId: listFamilyUnions
+      summary: Семейные союзы дерева
+      description: |
+        Возвращает неудалённые союзы дерева, свежие первыми. Пагинации в M2
+        нет. Доступно любой роли участия; посторонний получает 404.
+      responses:
+        '200':
+          description: Список союзов без участников.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyUnionList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [families]
+      operationId: createFamilyUnion
+      summary: Создать семейный союз
+      description: |
+        Создаёт союз с партнёрами одной транзакцией. Партнёров не меньше двух,
+        персоны не повторяются и принадлежат этому же дереву; даты, если
+        заданы, берутся из `date_expression` этого дерева. Участники союза
+        меняются отдельными маршрутами. Требуются права `tree_admin` или
+        `editor`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyUnionCreate'
+      responses:
+        '201':
+          description: Союз создан; возвращается без участников.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyUnion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /family-unions/{unionId}:
+    parameters:
+      - $ref: '#/components/parameters/UnionId'
+    get:
+      tags: [families]
+      operationId: getFamilyUnion
+      summary: Союз с партнёрами
+      description: |
+        Возвращает союз вместе с участниками в порядке `position`. Доступно
+        любой роли участия; посторонний и удалённый союз неотличимы — 404.
+      responses:
+        '200':
+          description: Союз и его участники.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyUnionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [families]
+      operationId: updateFamilyUnion
+      summary: Изменить союз
+      description: |
+        Полная замена изменяемых полей союза: `kind`, `status`, даты, место и
+        заметки. Непереданные `kind` и `status` становятся `unknown`,
+        непереданные или `null` даты очищают дату, непереданные тексты
+        становятся пустой строкой. `version` больше нуля включает
+        оптимистичную проверку и даёт 409 `conflict` при несовпадении; 0 или
+        отсутствие — без проверки. Участники меняются отдельными маршрутами.
+        Требуются права `tree_admin` или `editor`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyUnionUpdate'
+      responses:
+        '200':
+          description: Союз изменён; возвращается новая версия.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyUnion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [families]
+      operationId: deleteFamilyUnion
+      summary: Удалить союз
+      description: |
+        Мягко удаляет союз; участники сохраняются как часть истории. Требуются
+        права `tree_admin` или `editor`. Повторное удаление и чужой союз — 404.
+      responses:
+        '204':
+          description: Союз удалён.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /family-unions/{unionId}/partners:
+    parameters:
+      - $ref: '#/components/parameters/UnionId'
+    post:
+      tags: [families]
+      operationId: addFamilyPartner
+      summary: Добавить партнёра в союз
+      description: |
+        Добавляет персону в союз с ролью `partner` в конец списка. Персона
+        обязана принадлежать дереву союза; повторное добавление — 409
+        `conflict`, персона из другого дерева — 400. Требуются права
+        `tree_admin` или `editor`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerAdd'
+      responses:
+        '204':
+          description: Партнёр добавлен.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /family-unions/{unionId}/partners/{personId}:
+    parameters:
+      - $ref: '#/components/parameters/UnionId'
+      - $ref: '#/components/parameters/PersonId'
+    delete:
+      tags: [families]
+      operationId: removeFamilyPartner
+      summary: Убрать партнёра из союза
+      description: |
+        Удаляет персону из союза; строка участника удаляется физически,
+        история остаётся в журнале. Повторное удаление — 404. Требуются права
+        `tree_admin` или `editor`.
+      responses:
+        '204':
+          description: Партнёр убран из союза.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/parent-child-links:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [links]
+      operationId: listParentChildLinks
+      summary: Связи родитель–ребёнок дерева
+      description: |
+        Возвращает неудалённые связи дерева в порядке создания. Пагинации в
+        M2 нет. Доступно любой роли участия; посторонний получает 404.
+      responses:
+        '200':
+          description: Список связей.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParentChildLinkList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [links]
+      operationId: createParentChildLink
+      summary: Создать связь родитель–ребёнок
+      description: |
+        Создаёт типизированную связь. Родитель и ребёнок — разные неудалённые
+        персоны этого дерева. Дубликат той же пары с тем же `kind` — 409
+        `conflict`; та же пара с другим видом связи допустима. Требуются
+        права `tree_admin` или `editor`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentChildLinkCreate'
+      responses:
+        '201':
+          description: Связь создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParentChildLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /parent-child-links/{linkId}:
+    parameters:
+      - $ref: '#/components/parameters/LinkId'
+    delete:
+      tags: [links]
+      operationId: deleteParentChildLink
+      summary: Удалить связь родитель–ребёнок
+      description: |
+        Мягко удаляет связь; уникальность пары с видом связи сохраняется, в том
+        числе после удаления. Требуются права `tree_admin` или `editor`.
+        Повторное удаление — 404.
+      responses:
+        '204':
+          description: Связь удалена.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/events:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [events]
+      operationId: listEvents
+      summary: События дерева
+      description: |
+        Возвращает события дерева, свежие первыми, с необязательным фильтром
+        по типу. `limit` по умолчанию 50, больше 100 подрезается до 100;
+        `offset` пропускает записи. Отрицательные или нечисловые значения —
+        400. Доступно любой роли участия.
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          description: Фильтр по типу события.
+          schema:
+            type: string
+            enum: [birth, death, marriage, divorce, residence, education, occupation, military, migration, award, custom]
+        - name: limit
+          in: query
+          required: false
+          description: Размер страницы; 0 или отсутствие — 50, максимум 100.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          description: Число пропускаемых записей.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Список событий с датами.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [events]
+      operationId: createEvent
+      summary: Создать событие
+      description: |
+        Создаёт событие с участниками одной транзакцией. Нужен хотя бы один
+        участник, и хотя бы один — с ролью `subject`. Дата необязательна:
+        исходная строка `raw` сохраняется всегда, точность, календарь и
+        квалификатор проверяются парсером дат. Для `kind: custom` обязателен
+        `customKind`. Требуются права `tree_admin` или `editor`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCreate'
+      responses:
+        '201':
+          description: Событие создано; возвращается событие без участников.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [events]
+      operationId: getEvent
+      summary: Событие с участниками
+      description: |
+        Возвращает событие и его участников в порядке `position`. Доступно
+        любой роли участия; посторонний и удалённое событие неотличимы — 404.
+      responses:
+        '200':
+          description: Событие и его участники.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [events]
+      operationId: updateEvent
+      summary: Изменить событие
+      description: |
+        Полная замена данных события: `kind`, `customKind`, дата, место и
+        описание. Дата всегда перезаписывается новой строкой; отсутствие
+        `date` очищает дату. `participants` при правке игнорируются — состав
+        меняется отдельными маршрутами. Поле `version` в запросе игнорируется:
+        проверки версии при правке события в M2 нет. Требуются права
+        `tree_admin` или `editor`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventUpdate'
+      responses:
+        '200':
+          description: Событие изменено; версия увеличена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [events]
+      operationId: deleteEvent
+      summary: Удалить событие
+      description: |
+        Мягко удаляет событие; участники остаются в базе, но из API не
+        отдаются. Требуются права `tree_admin` или `editor`. Повторное
+        удаление — 404.
+      responses:
+        '204':
+          description: Событие удалено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /events/{eventId}/participants:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      tags: [events]
+      operationId: addEventParticipant
+      summary: Добавить участника события
+      description: |
+        Добавляет участника с ролью. Персона обязана принадлежать дереву
+        события. Повтор пары «персона + роль» — 400. Версия события
+        увеличивается. Требуются права `tree_admin` или `editor`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventParticipantAdd'
+      responses:
+        '201':
+          description: Участник добавлен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventParticipant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [events]
+      operationId: removeEventParticipant
+      summary: Удалить участника события
+      description: |
+        Удаляет пару «персона + роль». `personId` и `role` передаются
+        query-параметрами, а если их нет — JSON-телом. Последнего участника с
+        ролью `subject` удалить нельзя — 400. Версия события увеличивается.
+        Требуются права `tree_admin` или `editor`.
+      parameters:
+        - name: personId
+          in: query
+          required: false
+          description: Идентификатор персоны; альтернатива — тело запроса.
+          schema:
+            type: string
+            format: uuid
+        - name: role
+          in: query
+          required: false
+          description: Роль участника; альтернатива — тело запроса.
+          schema:
+            type: string
+            enum: [subject, spouse, child, parent, witness, officiant, other]
+      requestBody:
+        required: false
+        description: Альтернатива query-параметрам.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventParticipantTarget'
+      responses:
+        '204':
+          description: Участник удалён.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/search:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [search]
+      operationId: searchTree
+      summary: Поиск персон по именам
+      description: |
+        Ищет по нормализованному `person_name.full_text` (нижний регистр,
+        ё → е) с учётом кириллицы и латиницы. Для каждой персоны возвращается
+        лучшее совпавшее имя; порядок — оценка по убыванию. `limit` по
+        умолчанию 20, больше 50 подрезается до 50. Пустой `q` — 400.
+        Доступно любой роли участия; посторонний получает 404. Поиск не
+        выходит за пределы дерева.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Строка поиска; пустая строка недопустима.
+          schema:
+            type: string
+            minLength: 1
+        - name: limit
+          in: query
+          required: false
+          description: Размер выдачи; 0 или отсутствие — 20, максимум 50.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Совпадения, лучшие первыми.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchHitList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/graph:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [graph]
+      operationId: getTreeGraph
+      summary: Срез графа вокруг персоны
+      description: |
+        Возвращает ограниченный срез дерева вокруг персоны: узлы и рёбра
+        `parent-child` и `partner` (рёбер событий в M2 нет). Глубина по
+        умолчанию — 2 вверх и 2 вниз, допустимо 0–5: явный 0 оставляет только
+        центр и его партнёров, больше 5 подрезается. Срез ограничен 500
+        узлами; если родственников больше, `truncated: true`. Ответ не отдаёт
+        всё дерево. Доступно любой роли участия; посторонний получает 404.
+      parameters:
+        - name: centerPersonId
+          in: query
+          required: true
+          description: Центральная персона среза.
+          schema:
+            type: string
+            format: uuid
+        - name: ancestorDepth
+          in: query
+          required: false
+          description: Глубина предков, 0–5; отсутствие — 2, 0 — без предков.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 5
+            default: 2
+        - name: descendantDepth
+          in: query
+          required: false
+          description: Глубина потомков, 0–5; отсутствие — 2, 0 — без потомков.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 5
+            default: 2
+      responses:
+        '200':
+          description: Узлы и рёбра среза.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphSlice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [revisions]
+      operationId: listTreeRevisions
+      summary: История изменений сущности
+      description: |
+        Возвращает строки журнала `revision` для одной сущности дерева, свежие
+        первыми, не больше 50 последних. Маршрут только читает: создать,
+        изменить или откатить ревизию через API M2 нельзя. Оба параметра
+        запроса обязательны. Доступно любой роли участия; посторонний
+        получает 404.
+      parameters:
+        - name: entityType
+          in: query
+          required: true
+          description: |
+            Тип сущности. M2 пишет `person`, `person_name`, `family_union`,
+            `family_partner`, `parent_child_link`, `genealogy_event`; сервер
+            не ограничивает набор и на неизвестный тип возвращает пустой
+            список.
+          schema:
+            type: string
+            minLength: 1
+        - name: entityId
+          in: query
+          required: true
+          description: Идентификатор сущности.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Строки истории, свежие первыми.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 components:
   securitySchemes:
     sessionCookie:
@@ -499,6 +1470,46 @@ components:
       schema:
         type: string
         minLength: 1
+    PersonId:
+      in: path
+      name: personId
+      required: true
+      description: Идентификатор персоны.
+      schema:
+        type: string
+        format: uuid
+    NameId:
+      in: path
+      name: nameId
+      required: true
+      description: Идентификатор варианта имени персоны.
+      schema:
+        type: string
+        format: uuid
+    UnionId:
+      in: path
+      name: unionId
+      required: true
+      description: Идентификатор семейного союза.
+      schema:
+        type: string
+        format: uuid
+    LinkId:
+      in: path
+      name: linkId
+      required: true
+      description: Идентификатор связи родитель–ребёнок.
+      schema:
+        type: string
+        format: uuid
+    EventId:
+      in: path
+      name: eventId
+      required: true
+      description: Идентификатор события.
+      schema:
+        type: string
+        format: uuid
   headers:
     RequestId:
       description: Идентификатор запроса; проставляется в каждом ответе.
@@ -518,9 +1529,10 @@ components:
     BadRequest:
       description: |
         Запрос нельзя разобрать или параметры не прошли проверку. Коды:
-        `bad_request` — тело не JSON-объект; `validation_failed` — поля
-        учётной записи; `validation_error` — UUID в пути, роль участника, имя
-        дерева, тело запроса деревьев.
+        `bad_request` — тело не JSON-объект (identity); `validation_failed` —
+        поля учётной записи; `validation_error` — UUID в пути или запросе,
+        значения справочников, даты, лимиты и тело запросов деревьев и
+        сущностей M2.
       headers:
         X-Request-ID:
           $ref: '#/components/headers/RequestId'
@@ -583,8 +1595,9 @@ components:
                   message: неверный email или пароль
     Forbidden:
       description: |
-        Пользователь видит дерево, но его роль не позволяет действие. Код
-        `forbidden`.
+        Пользователь видит дерево, но его роль не позволяет действие: правка
+        персон, союзов, связей и событий доступна `tree_admin` и `editor`.
+        Код `forbidden`.
       headers:
         X-Request-ID:
           $ref: '#/components/headers/RequestId'
@@ -600,9 +1613,10 @@ components:
                   message: недостаточно прав
     NotFound:
       description: |
-        Дерево, участник или приглашение не найдены. Чужое дерево неотличимо от
-        несуществующего — 404, а не 403. Коды: `not_found` (`trees`),
-        `invitation_invalid` (неизвестный или отозванный токен приглашения).
+        Дерево, участник, приглашение или сущность M2 (персона, имя, союз,
+        связь, событие) не найдены либо недоступны. Чужое дерево неотличимо от
+        несуществующего — 404, а не 403. Коды: `not_found`, `invitation_invalid`
+        (неизвестный или отозванный токен приглашения).
       headers:
         X-Request-ID:
           $ref: '#/components/headers/RequestId'
@@ -623,10 +1637,11 @@ components:
                   message: приглашение недействительно
     Conflict:
       description: |
-        Конфликт состояния. Коды: `email_taken` (учётная запись с таким email
-        уже есть), `too_many_admins` (на дереве уже три `tree_admin`),
-        `owner_protected` (владельца нельзя понизить или исключить),
-        `invitation_used` (приглашение уже принято).
+        Конфликт состояния. Коды: `conflict` (несовпадение версии персоны или
+        союза, дубликат участника союза или связи M2), `email_taken` (учётная
+        запись с таким email уже есть), `too_many_admins` (на дереве уже три
+        `tree_admin`), `owner_protected` (владельца нельзя понизить или
+        исключить), `invitation_used` (приглашение уже принято).
       headers:
         X-Request-ID:
           $ref: '#/components/headers/RequestId'
@@ -635,6 +1650,12 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
           examples:
+            conflict:
+              summary: Версия устарела
+              value:
+                error:
+                  code: conflict
+                  message: персона изменена другим пользователем
             email_taken:
               value:
                 error:
@@ -915,11 +1936,724 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Invitation'
-    # --- Схемы следующих этапов: пути для них в M1 ещё не реализованы ---
+    # --- Схемы M2: ядро генеалогии L1 ---
+    Person:
+      type: object
+      description: |
+        Персона дерева. Имя и события живут отдельными сущностями, поэтому в
+        ответах списка, создания и правки их нет. `birthDateId` и
+        `deathDateId` — ссылки на `date_expression`.
+      required: [id, treeId, sex, livingStatus, visibility, birthDateId, deathDateId, notes, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        sex:
+          type: string
+          enum: [male, female, unknown]
+        livingStatus:
+          type: string
+          enum: [living, deceased, unknown]
+        visibility:
+          type: string
+          enum: [tree, private]
+        birthDateId:
+          type: [string, 'null']
+          format: uuid
+        deathDateId:
+          type: [string, 'null']
+          format: uuid
+        notes:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PersonDetail:
+      allOf:
+        - $ref: '#/components/schemas/Person'
+        - type: object
+          required: [name, names]
+          properties:
+            name:
+              description: Предпочтительное имя; null — у персоны нет имён.
+              oneOf:
+                - $ref: '#/components/schemas/PersonName'
+                - type: 'null'
+            names:
+              type: array
+              items:
+                $ref: '#/components/schemas/PersonName'
+    PersonList:
+      type: object
+      required: [persons, total]
+      properties:
+        persons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
+        total:
+          type: integer
+          minimum: 0
+          description: Общее число живых персон дерева, а не размер страницы.
+    PersonCreate:
+      type: object
+      description: |
+        Создание персоны сразу с первым именем. `name` фактически обязателен:
+        в нём должны быть имя или фамилия, иначе 400.
+      required: [name]
+      properties:
+        name:
+          $ref: '#/components/schemas/PersonNameInput'
+        sex:
+          type: string
+          enum: [male, female, unknown]
+          default: unknown
+        livingStatus:
+          type: string
+          enum: [living, deceased, unknown]
+          default: unknown
+        visibility:
+          type: string
+          enum: [tree, private]
+          default: tree
+        notes:
+          type: string
+    PersonUpdate:
+      type: object
+      description: |
+        Частичное изменение персоны: `null`-поля и отсутствующие поля не
+        меняются. Нужно хотя бы одно из `sex`, `livingStatus`, `visibility`,
+        `notes`; `version` один не считается изменением и даёт 400.
+      properties:
+        sex:
+          type: string
+          enum: [male, female, unknown]
+        livingStatus:
+          type: string
+          enum: [living, deceased, unknown]
+        visibility:
+          type: string
+          enum: [tree, private]
+        notes:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: |
+            Ожидаемая текущая версия для оптимистичной проверки. Если не
+            задана — проверки нет; несовпадение — 409 `conflict`.
+    PersonName:
+      type: object
+      description: |
+        Вариант имени персоны. `fullText` — нормализованная поисковая строка:
+        нижний регистр, ё → е, одиночные пробелы; заполняется сервером.
+      required: [id, treeId, personId, kind, given, surname, patronymic, language, script, preferred, fullText]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        personId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [birth, married, alias, patronymic, religious, other]
+        given:
+          type: string
+        surname:
+          type: string
+        patronymic:
+          type: string
+        language:
+          type: string
+        script:
+          type: string
+        preferred:
+          type: boolean
+        fullText:
+          type: string
+    PersonNameInput:
+      type: object
+      description: |
+        Тело создания и изменения имени. Пустой `kind` означает `birth` для
+        первого имени персоны и `other` для остальных; при PATCH имени пустой
+        `kind` сохраняет текущий тип. Нужно хотя бы имя или фамилия.
+      properties:
+        kind:
+          type: string
+          enum: [birth, married, alias, patronymic, religious, other]
+        given:
+          type: string
+        surname:
+          type: string
+        patronymic:
+          type: string
+        language:
+          type: string
+        script:
+          type: string
+        preferred:
+          type: boolean
+          default: false
+    NameList:
+      type: object
+      required: [names]
+      properties:
+        names:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonName'
+    FamilyUnion:
+      type: object
+      description: |
+        Семейный союз. Участники в самом союзе не хранятся: они приходят в
+        детальном ответе и меняются отдельными маршрутами.
+      required: [id, treeId, kind, status, startDateId, endDateId, placeText, notes, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [marriage, partnership, cohabitation, unknown]
+        status:
+          type: string
+          enum: [current, divorced, widowed, ended, unknown]
+        startDateId:
+          type: [string, 'null']
+          format: uuid
+        endDateId:
+          type: [string, 'null']
+          format: uuid
+        placeText:
+          type: string
+        notes:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    FamilyUnionDetail:
+      allOf:
+        - $ref: '#/components/schemas/FamilyUnion'
+        - type: object
+          required: [partners]
+          properties:
+            partners:
+              type: array
+              items:
+                $ref: '#/components/schemas/Partner'
+    FamilyUnionList:
+      type: object
+      required: [unions]
+      properties:
+        unions:
+          type: array
+          items:
+            $ref: '#/components/schemas/FamilyUnion'
+    FamilyUnionCreate:
+      type: object
+      required: [partners]
+      properties:
+        kind:
+          type: string
+          enum: [marriage, partnership, cohabitation, unknown]
+          default: unknown
+        status:
+          type: string
+          enum: [current, divorced, widowed, ended, unknown]
+          default: unknown
+        startDateId:
+          type: [string, 'null']
+          format: uuid
+          description: Идентификатор `date_expression` этого же дерева.
+        endDateId:
+          type: [string, 'null']
+          format: uuid
+        placeText:
+          type: string
+        notes:
+          type: string
+        partners:
+          type: array
+          minItems: 2
+          description: |
+            Не меньше двух неповторяющихся персон этого дерева. `position: 0`
+            означает порядок по позиции в массиве.
+          items:
+            $ref: '#/components/schemas/PartnerCreate'
+    FamilyUnionUpdate:
+      type: object
+      description: |
+        Полная замена изменяемых полей союза. Непереданные `kind` и `status`
+        становятся `unknown`; непереданные или `null` даты очищают дату;
+        непереданные тексты становятся пустой строкой. Участники не входят.
+      properties:
+        kind:
+          type: string
+          enum: [marriage, partnership, cohabitation, unknown]
+          default: unknown
+        status:
+          type: string
+          enum: [current, divorced, widowed, ended, unknown]
+          default: unknown
+        startDateId:
+          type: [string, 'null']
+          format: uuid
+        endDateId:
+          type: [string, 'null']
+          format: uuid
+        placeText:
+          type: string
+        notes:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+          description: |
+            0 — без проверки; больше нуля — ожидаемая текущая версия, при
+            несовпадении 409 `conflict`.
+    Partner:
+      type: object
+      required: [unionId, personId, role, position]
+      properties:
+        unionId:
+          type: string
+          format: uuid
+        personId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [partner, spouse, unknown]
+        position:
+          type: integer
+          minimum: 1
+    PartnerCreate:
+      type: object
+      required: [personId]
+      properties:
+        personId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [partner, spouse, unknown]
+          default: partner
+        position:
+          type: integer
+          minimum: 0
+          default: 0
+          description: 0 — взять порядок из позиции в массиве.
+    PartnerAdd:
+      type: object
+      required: [personId]
+      properties:
+        personId:
+          type: string
+          format: uuid
+    ParentChildLink:
+      type: object
+      description: |
+        Типизированная связь родитель–ребёнок. `certainty` — достоверность
+        связи, а не вероятность истинности утверждения.
+      required: [id, treeId, parentId, childId, kind, certainty, notes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        parentId:
+          type: string
+          format: uuid
+        childId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [biological, adoptive, step, foster, guardian, donor, social, unknown]
+        certainty:
+          type: string
+          enum: [confirmed, probable, disputed, unknown]
+        notes:
+          type: string
+    ParentChildLinkList:
+      type: object
+      required: [links]
+      properties:
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParentChildLink'
+    ParentChildLinkCreate:
+      type: object
+      required: [parentId, childId]
+      properties:
+        parentId:
+          type: string
+          format: uuid
+        childId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [biological, adoptive, step, foster, guardian, donor, social, unknown]
+          default: unknown
+        certainty:
+          type: string
+          enum: [confirmed, probable, disputed, unknown]
+          default: unknown
+        notes:
+          type: string
+    DateExpression:
+      type: object
+      description: |
+        Генеалогическая дата: исходная строка, точность, календарь,
+        квалификатор и вычисленный интервал. `raw` сохраняется всегда;
+        `earliest`/`latest` могут отсутствовать у открытых интервалов и дат с
+        неизвестной точностью.
+      required: [raw, calendar, precision, qualifier]
+      properties:
+        raw:
+          type: string
+        calendar:
+          type: string
+          enum: [gregorian, julian, unknown]
+        precision:
+          type: string
+          enum: [day, month, year, unknown]
+        qualifier:
+          type: string
+          enum: [exact, about, before, after, between, unknown]
+        earliest:
+          type: string
+          format: date
+        latest:
+          type: string
+          format: date
+        comment:
+          type: string
+    DateExpressionInput:
+      type: object
+      description: |
+        Дата в запросе. `raw` обязателен. Если границы не заданы, сервер
+        выводит их из строки и квалификатора; явные границы имеют приоритет.
+      required: [raw]
+      properties:
+        raw:
+          type: string
+          description: Исходная строка, например `ок. 1900` или `12.05.1904`.
+        calendar:
+          type: string
+          enum: [gregorian, julian, unknown]
+          default: unknown
+        precision:
+          type: string
+          enum: [day, month, year, unknown]
+        qualifier:
+          type: string
+          enum: [exact, about, before, after, between, unknown]
+        earliest:
+          type: string
+          format: date
+        latest:
+          type: string
+          format: date
+    Event:
+      type: object
+      description: |
+        Событие дерева. `date` отсутствует, если дата не указана. Пустые
+        `customKind`, `placeText` и `description` в ответ могут не попадать.
+      required: [id, treeId, kind, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [birth, death, marriage, divorce, residence, education, occupation, military, migration, award, custom]
+        customKind:
+          type: string
+          description: 'Обязателен для `kind: custom`; для остальных типов не сохраняется.'
+        placeText:
+          type: string
+        description:
+          type: string
+        date:
+          $ref: '#/components/schemas/DateExpression'
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    EventDetail:
+      type: object
+      required: [event, participants]
+      properties:
+        event:
+          $ref: '#/components/schemas/Event'
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventParticipant'
+    EventList:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+    EventCreate:
+      type: object
+      required: [kind, participants]
+      properties:
+        kind:
+          type: string
+          enum: [birth, death, marriage, divorce, residence, education, occupation, military, migration, award, custom]
+        customKind:
+          type: string
+          description: 'Обязателен для `kind: custom`.'
+        date:
+          $ref: '#/components/schemas/DateExpressionInput'
+        placeText:
+          type: string
+        description:
+          type: string
+        participants:
+          type: array
+          minItems: 1
+          description: |
+            Не меньше одного участника; хотя бы один должен иметь роль
+            `subject`. Пары «персона + роль» не повторяются.
+          items:
+            $ref: '#/components/schemas/EventParticipantAdd'
+    EventUpdate:
+      type: object
+      description: |
+        Полная замена данных события. Отсутствие `date` очищает дату события.
+        `participants` при правке игнорируются; поле `version` игнорируется.
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [birth, death, marriage, divorce, residence, education, occupation, military, migration, award, custom]
+        customKind:
+          type: string
+          description: 'Обязателен для `kind: custom`.'
+        date:
+          $ref: '#/components/schemas/DateExpressionInput'
+        placeText:
+          type: string
+        description:
+          type: string
+    EventParticipant:
+      type: object
+      required: [personId, role, position]
+      properties:
+        personId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [subject, spouse, child, parent, witness, officiant, other]
+        position:
+          type: integer
+          minimum: 0
+    EventParticipantAdd:
+      type: object
+      required: [personId, role]
+      properties:
+        personId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [subject, spouse, child, parent, witness, officiant, other]
+        position:
+          type: integer
+          minimum: 0
+          default: 0
+    EventParticipantTarget:
+      type: object
+      description: Пара «персона + роль» для удаления участника через тело запроса.
+      required: [personId, role]
+      properties:
+        personId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [subject, spouse, child, parent, witness, officiant, other]
+    SearchHit:
+      type: object
+      description: |
+        Совпадение поиска: персона, лучшее совпавшее имя и оценка. `display`
+        собирается как «Имя Фамилия» из непустых частей; отчество в него не
+        входит.
+      required: [personId, nameId, display, surname, given, patronymic, score]
+      properties:
+        personId:
+          type: string
+          format: uuid
+        nameId:
+          type: string
+          format: uuid
+          description: Идентификатор совпавшего варианта имени.
+        display:
+          type: string
+          description: Краткое отображение «Имя Фамилия».
+        surname:
+          type: string
+        given:
+          type: string
+        patronymic:
+          type: string
+        score:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Оценка сходства триграмм с бонусом за вхождение подстроки.
+    SearchHitList:
+      type: object
+      required: [hits]
+      properties:
+        hits:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/SearchHit'
+    GraphNode:
+      type: object
+      description: |
+        Узел среза графа: персона с кратким именем и границами дат рождения и
+        смерти. `birth`/`death` — начало вычисленного интервала даты в формате
+        YYYY-MM-DD или null.
+      required: [personId, display, sex, birth, death]
+      properties:
+        personId:
+          type: string
+          format: uuid
+        display:
+          type: string
+          description: «Имя Фамилия» из непустых частей; пустая строка, если имени нет.
+        sex:
+          type: string
+          enum: [male, female, unknown]
+        birth:
+          type: [string, 'null']
+          format: date
+        death:
+          type: [string, 'null']
+          format: date
+    GraphEdge:
+      type: object
+      description: |
+        Ребро среза. `parent-child` направлено от родителя к ребёнку и
+        дедуплицируется по паре независимо от вида связи; `partner` —
+        ненаправленное ребро между участниками союза, `from` и `to` идут в
+        порядке возрастания UUID. Рёбер событий в M2 нет.
+      required: [kind, from, to]
+      properties:
+        kind:
+          type: string
+          enum: [parent-child, partner]
+        from:
+          type: string
+          format: uuid
+        to:
+          type: string
+          format: uuid
+    GraphSlice:
+      type: object
+      required: [nodes, edges, truncated]
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphEdge'
+        truncated:
+          type: boolean
+          description: true — узлов было больше 500, срез обрезан.
+    Revision:
+      type: object
+      description: |
+        Строка журнала изменений. `before`/`after` — снимки сущности,
+        записанные доменным сервисом; у создания нет `before`, у удаления нет
+        `after`. Журнал только пополняется.
+      required: [id, entityType, entityId, action, before, after, createdAt, actorId]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        entityType:
+          type: string
+          description: |
+            Тип сущности: `person`, `person_name`, `family_union`,
+            `family_partner`, `parent_child_link`, `genealogy_event`.
+        entityId:
+          type: string
+          format: uuid
+        action:
+          type: string
+          enum: [create, update, delete]
+        before:
+          description: Состояние до изменения; null для создания.
+          type: [object, 'null']
+          additionalProperties: true
+        after:
+          description: Состояние после изменения; null для удаления.
+          type: [object, 'null']
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+        actorId:
+          type: [string, 'null']
+          format: uuid
+          description: Пользователь-актор; null, если действие без учётной записи.
+    RevisionList:
+      type: object
+      required: [revisions]
+      properties:
+        revisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Revision'
+    # --- Схемы следующих этапов: пути для них в M2 ещё не реализованы ---
     Problem:
       type: object
       description: |
-        Целевой формат ошибок RFC 9457 Problem Details. В M1 не используется:
+        Целевой формат ошибок RFC 9457 Problem Details. В M1–M2 не используется:
         переход на него — отдельная задача, до неё действует ErrorResponse.
       properties:
         type:
@@ -934,178 +2668,6 @@ components:
         code:
           type: string
       required: [title, status, code]
-    PersonCreate:
-      type: object
-      required: [sexCode, names]
-      properties:
-        sexCode:
-          type: string
-          enum: [M, F, X, U]
-        livingStatus:
-          type: string
-          enum: [living, deceased, unknown]
-          default: unknown
-        researchLevel:
-          type: string
-          enum: [L1, L2, L3]
-          default: L1
-        names:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/PersonNameInput'
-    PersonNameInput:
-      type: object
-      required: [fullText]
-      properties:
-        nameType:
-          type: string
-        fullText:
-          type: string
-        givenNames:
-          type: string
-        surname:
-          type: string
-        patronymic:
-          type: string
-        languageCode:
-          type: string
-        scriptCode:
-          type: string
-        preferred:
-          type: boolean
-          default: false
-    Person:
-      type: object
-      properties:
-        personId:
-          type: string
-          format: uuid
-        version:
-          type: integer
-        sexCode:
-          type: string
-        livingStatus:
-          type: string
-        researchLevel:
-          type: string
-        names:
-          type: array
-          items:
-            $ref: '#/components/schemas/PersonNameInput'
-        events:
-          type: array
-          items:
-            type: object
-        visibility:
-          type: string
-    PersonPatch:
-      type: object
-      properties:
-        livingStatus:
-          type: string
-          enum: [living, deceased, unknown]
-        researchLevel:
-          type: string
-          enum: [L1, L2, L3]
-        visibility:
-          type: string
-    PersonList:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Person'
-        nextCursor:
-          type: [string, 'null']
-    FamilyUnionCreate:
-      type: object
-      required: [unionType, partners]
-      properties:
-        unionType:
-          type: string
-          enum: [marriage, civil_union, partnership, cohabitation, relationship, unknown]
-        partners:
-          type: array
-          minItems: 2
-          items:
-            type: object
-            required: [personId]
-            properties:
-              personId:
-                type: string
-                format: uuid
-              role:
-                type: string
-                default: partner
-        startDate:
-          type: object
-        endDate:
-          type: object
-        placeId:
-          type: string
-          format: uuid
-    ParentChildLinkCreate:
-      type: object
-      required: [parentPersonId, childPersonId, relationKind]
-      properties:
-        parentPersonId:
-          type: string
-          format: uuid
-        childPersonId:
-          type: string
-          format: uuid
-        relationKind:
-          type: string
-          enum: [biological, adoptive, step, foster, guardian, donor_surrogacy, social, unknown, custom]
-        parentRole:
-          type: string
-          default: unknown
-        isGenetic:
-          type: [boolean, 'null']
-    GraphSlice:
-      type: object
-      properties:
-        centerPersonId:
-          type: string
-          format: uuid
-        nodes:
-          type: array
-          items:
-            type: object
-            properties:
-              personId:
-                type: string
-                format: uuid
-              displayName:
-                type: string
-              avatarUrl:
-                type: [string, 'null']
-              lifeDates:
-                type: string
-              hasMoreAncestors:
-                type: boolean
-              hasMoreDescendants:
-                type: boolean
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              from:
-                type: string
-                format: uuid
-              to:
-                type: string
-                format: uuid
-              type:
-                type: string
-                enum: [parent_child, partner]
-              relationKind:
-                type: [string, 'null']
-        nextExpansionCursor:
-          type: [string, 'null']
     ImportBatchCreate:
       type: object
       required: [sourceType, fileAssetIds]
