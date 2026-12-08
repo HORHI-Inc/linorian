@@ -14,6 +14,7 @@
 
 - **Модуль Go:** `github.com/HORHI-Inc/linorian` — рабочее имя до появления удалённого репозитория; переименование до первого пуша дешево.
 - **Раскладка:** `apps/api/cmd/api`, `apps/api/internal/<модуль>`, `apps/web/`, `infrastructure/migrations`, `infrastructure/docker`. Соответствует монорепозиторию (§9 бренд-паспорта) и модульному монолиту из ADR-001.
+- **Один Go-модуль в корне:** `go.mod` лежит в корне репозитория — гейт ищет его там, а сборка образа идёт из корня. Пакеты API и worker живут под `apps/`, а не в отдельных модулях.
 - **Миграции:** `goose` (SQL-файлы + embed), каталог `infrastructure/migrations`. По умолчанию.
 - **Конфигурация:** только `.env` / переменные окружения, без конфиг-файлов в репозитории (NFR-12).
 - **PostgreSQL:** 19 + PostGIS 3.7 по ТЗ; если на образе не собирается — 18 с записью в ADR (открытый риск из PLAN).
@@ -39,6 +40,8 @@
 - [ ] `.env.example` покрывает все переменные из `config`: запуск с пустым `.env` даёт внятную ошибку, а не панику.
 - [ ] CI-воркфлоу валиден и повторяет гейт.
 
+Ограничение локальной проверки: на машине разработки нет Docker Desktop и WSL2, а установка требует прав администратора и перезагрузки. Поэтому `docker compose config` проверяется (нужен только CLI), а `docker compose up -d postgres` и PostGIS — только после установки Docker Desktop владельцем. Миграции и `/healthz` проверяются на локальном PostgreSQL 19.0 без PostGIS: в EP-001 схема PostGIS не использует, расширение появится вместе со справочником мест.
+
 ## 5. Чего не трогаем
 
 - Доменная модель (персоны, семьи, события, факты) — только служебные таблицы пользователя и дерева.
@@ -52,9 +55,11 @@
 | Часть | Ветка | Файлы |
 |---|---|---|
 | tests | `ep/001/tests` | `apps/api/internal/platform/healthz/*_test.go`, `apps/api/internal/platform/config/*_test.go` |
-| api | `ep/001/api` | `go.mod`, `apps/api/cmd/api/**`, `apps/api/internal/platform/**` |
+| api | `ep/001/api` | `go.mod`, `go.sum`, `apps/api/cmd/**`, `apps/api/internal/platform/**` |
 | infra | `ep/001/infra` | `compose.yaml`, `.env.example`, `infrastructure/migrations/**`, `infrastructure/docker/**` |
-| ci/docs | `ep/001/ci` | `.github/workflows/ci.yml`, `docs/setup.md`, `README.md`, `BOARD.md` |
+| ci/docs | `ep/001/ci` | `.github/workflows/ci.yml`, `scripts/gate.ps1`, `docs/setup.md`, `README.md`, `BOARD.md` |
+
+Порядок merge: **infra → api → tests → ci**. `infrastructure/migrations/embed.go` входит в часть infra, а `apps/api/cmd/migrate` из части api импортирует этот пакет, поэтому infra мержится первой. Тесты требуют пакетов из части api. Части по отдельности гейт проходят: infra проверяется `docker compose config`, api — `go vet`/`go test` на пакетах без тестовых файлов.
 
 ## 7. Журнал
 
@@ -63,3 +68,5 @@
 | 2026-12-08 | создана | lead |
 | 2026-12-08 | выяснено: Go и Docker в системе отсутствуют, установка — шаг 1 | lead |
 | 2026-12-08 | раскладка переведена на монорепозиторий `apps/` + `infrastructure/`; модуль Go переименован в `linorian` | lead |
+| 2026-12-08 | окружение: Go 1.27.5 (portable zip вне репозитория), Docker CLI 29.10.1 + compose 5.8.1, goose v3.30.2; демона Docker нет (нет WSL2 и прав администратора), для проверки поднят локальный PostgreSQL 19.0 на 127.0.0.1:5433 | LIN |
+| 2026-12-08 | начата работа, части в порядке infra → api → tests → ci | LIN |
