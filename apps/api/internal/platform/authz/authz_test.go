@@ -32,6 +32,22 @@ var allActions = []authz.Action{
 	authz.ActionEventCreate,
 	authz.ActionEventUpdate,
 	authz.ActionEventDelete,
+	authz.ActionSourceRead,
+	authz.ActionSourceCreate,
+	authz.ActionSourceUpdate,
+	authz.ActionSourceDelete,
+	authz.ActionAssertionRead,
+	authz.ActionAssertionCreate,
+	authz.ActionAssertionUpdate,
+	authz.ActionAssertionDelete,
+	authz.ActionMediaRead,
+	authz.ActionMediaCreate,
+	authz.ActionMediaUpdate,
+	authz.ActionMediaDelete,
+	authz.ActionPlaceRead,
+	authz.ActionPlaceCreate,
+	authz.ActionPlaceUpdate,
+	authz.ActionPlaceDelete,
 }
 
 // readActions — действия чтения, разрешённые любой роли дерева.
@@ -43,6 +59,10 @@ var readActions = map[authz.Action]bool{
 	authz.ActionPersonRead: true,
 	authz.ActionFamilyRead: true,
 	authz.ActionEventRead:  true,
+	authz.ActionSourceRead:    true,
+	authz.ActionAssertionRead: true,
+	authz.ActionMediaRead:     true,
+	authz.ActionPlaceRead:     true,
 }
 
 // editorActions — действия редактора: доменные данные, но не состав дерева.
@@ -56,6 +76,30 @@ var editorActions = map[authz.Action]bool{
 	authz.ActionEventCreate:  true,
 	authz.ActionEventUpdate:  true,
 	authz.ActionEventDelete:  true,
+	authz.ActionSourceCreate:    true,
+	authz.ActionSourceUpdate:    true,
+	authz.ActionSourceDelete:    true,
+	authz.ActionAssertionCreate: true,
+	authz.ActionAssertionUpdate: true,
+	authz.ActionAssertionDelete: true,
+	authz.ActionMediaCreate:     true,
+	authz.ActionMediaUpdate:     true,
+	authz.ActionMediaDelete:     true,
+	authz.ActionPlaceCreate:     true,
+	authz.ActionPlaceUpdate:     true,
+	authz.ActionPlaceDelete:     true,
+}
+
+// researcherActions — что дополнительно разрешено researcher.
+var researcherActions = map[authz.Action]bool{
+	authz.ActionSourceCreate:    true,
+	authz.ActionSourceUpdate:    true,
+	authz.ActionAssertionCreate: true,
+	authz.ActionAssertionUpdate: true,
+	authz.ActionMediaCreate:     true,
+	authz.ActionMediaUpdate:     true,
+	authz.ActionPlaceCreate:     true,
+	authz.ActionPlaceUpdate:     true,
 }
 
 func TestCan(t *testing.T) {
@@ -89,6 +133,12 @@ func TestCan(t *testing.T) {
 		{"researcher строит граф", authz.RoleResearcher, authz.ActionTreeGraph, true},
 		{"researcher создаёт персону", authz.RoleResearcher, authz.ActionPersonCreate, false},
 		{"researcher меняет союз", authz.RoleResearcher, authz.ActionFamilyUpdate, false},
+		{"researcher создаёт источник", authz.RoleResearcher, authz.ActionSourceCreate, true},
+		{"researcher создаёт утверждение", authz.RoleResearcher, authz.ActionAssertionCreate, true},
+		{"researcher загружает документ", authz.RoleResearcher, authz.ActionMediaCreate, true},
+		{"researcher удаляет источник", authz.RoleResearcher, authz.ActionSourceDelete, false},
+		{"viewer читает источники", authz.RoleViewer, authz.ActionSourceRead, true},
+		{"viewer создаёт место", authz.RoleViewer, authz.ActionPlaceCreate, false},
 
 		// viewer только читает.
 		{"viewer читает персон", authz.RoleViewer, authz.ActionPersonRead, true},
@@ -126,7 +176,8 @@ func TestCanMatrixCoversAllActions(t *testing.T) {
 			t.Run(string(role)+"/"+string(action), func(t *testing.T) {
 				want := role == authz.RoleTreeAdmin ||
 					readActions[action] ||
-					(role == authz.RoleEditor && editorActions[action])
+					(role == authz.RoleEditor && editorActions[action]) ||
+					(role == authz.RoleResearcher && researcherActions[action])
 				if got := authz.Can(role, action); got != want {
 					t.Errorf("Can(%q, %q) = %v, хотим %v", role, action, got, want)
 				}

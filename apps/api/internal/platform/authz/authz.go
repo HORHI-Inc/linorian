@@ -74,6 +74,26 @@ const (
 	ActionEventCreate Action = "event.create"
 	ActionEventUpdate Action = "event.update"
 	ActionEventDelete Action = "event.delete"
+
+	ActionSourceRead   Action = "source.read"
+	ActionSourceCreate Action = "source.create"
+	ActionSourceUpdate Action = "source.update"
+	ActionSourceDelete Action = "source.delete"
+
+	ActionAssertionRead   Action = "assertion.read"
+	ActionAssertionCreate Action = "assertion.create"
+	ActionAssertionUpdate Action = "assertion.update"
+	ActionAssertionDelete Action = "assertion.delete"
+
+	ActionMediaRead   Action = "media.read"
+	ActionMediaCreate Action = "media.create"
+	ActionMediaUpdate Action = "media.update"
+	ActionMediaDelete Action = "media.delete"
+
+	ActionPlaceRead   Action = "place.read"
+	ActionPlaceCreate Action = "place.create"
+	ActionPlaceUpdate Action = "place.update"
+	ActionPlaceDelete Action = "place.delete"
 )
 
 // readActions — действия чтения: разрешены любой роли дерева.
@@ -85,6 +105,10 @@ var readActions = map[Action]bool{
 	ActionPersonRead: true,
 	ActionFamilyRead: true,
 	ActionEventRead:  true,
+	ActionSourceRead:    true,
+	ActionAssertionRead: true,
+	ActionMediaRead:     true,
+	ActionPlaceRead:     true,
 }
 
 // editorActions — изменения доменных данных: разрешены tree_admin и editor.
@@ -99,6 +123,31 @@ var editorActions = map[Action]bool{
 	ActionEventCreate:  true,
 	ActionEventUpdate:  true,
 	ActionEventDelete:  true,
+	ActionSourceCreate:    true,
+	ActionSourceUpdate:    true,
+	ActionSourceDelete:    true,
+	ActionAssertionCreate: true,
+	ActionAssertionUpdate: true,
+	ActionAssertionDelete: true,
+	ActionMediaCreate:     true,
+	ActionMediaUpdate:     true,
+	ActionMediaDelete:     true,
+	ActionPlaceCreate:     true,
+	ActionPlaceUpdate:     true,
+	ActionPlaceDelete:     true,
+}
+
+// researcherActions — исследования: гипотезы, источники, документы и места.
+// Researcher создаёт и правит их, но не удаляет: удаление — у editor и admin.
+var researcherActions = map[Action]bool{
+	ActionSourceCreate:    true,
+	ActionSourceUpdate:    true,
+	ActionAssertionCreate: true,
+	ActionAssertionUpdate: true,
+	ActionMediaCreate:     true,
+	ActionMediaUpdate:     true,
+	ActionPlaceCreate:     true,
+	ActionPlaceUpdate:     true,
 }
 
 // Can отвечает, разрешено ли роли действие. tree_admin может всё; editor —
@@ -117,13 +166,16 @@ func Can(role Role, action Action) bool {
 	if role == RoleEditor {
 		return editorActions[action]
 	}
+	if role == RoleResearcher {
+		return researcherActions[action]
+	}
 	return false
 }
 
 // knownAction перечисляет все действия матрицы: нужно, чтобы tree_admin не
 // получал разрешение на действие, которого нет в модели.
 func knownAction(action Action) bool {
-	if readActions[action] || editorActions[action] {
+	if readActions[action] || editorActions[action] || researcherActions[action] {
 		return true
 	}
 	switch action {
