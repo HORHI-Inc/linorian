@@ -72,7 +72,7 @@ export function TreePage() {
                 : `/trees/${treeId ?? ''}/tree`
             }
           >
-            Открыть дерево
+            Показать дерево
           </Link>
           <Link
             className="button button--primary"
@@ -144,7 +144,7 @@ export function TreePage() {
       )}
 
       <p className="muted footnote">
-        Вид дерева на Canvas открывается кнопкой «Открыть дерево». Список
+        Вид дерева на Canvas открывается кнопкой «Показать дерево». Список
         персон ниже остаётся доступной альтернативой для браузеров без WebGL.
       </p>
     </div>

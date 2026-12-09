@@ -139,7 +139,7 @@ export function TreesPage() {
                     : 'Дерево видно только участникам.'}
                 </p>
                 <Link className="button button--ghost" to={`/trees/${tree.id}`}>
-                  Открыть дерево
+                  Перейти к дереву
                 </Link>
               </li>
             ))}

@@ -336,18 +336,55 @@ export function TreeCanvas({ layout, onUnavailable }: TreeCanvasProps) {
       updateVisibility();
     };
 
+    // Вписываем сцену в экран: без этого срез может оказаться за пределами
+    // видимой области, и дерево выглядит пустым. «Домой» повторяет вписывание.
+    const bounds = layout.nodes.reduce(
+      (acc, card) => ({
+        minX: Math.min(acc.minX, card.x - card.width / 2),
+        maxX: Math.max(acc.maxX, card.x + card.width / 2),
+        minY: Math.min(acc.minY, card.y - card.height / 2),
+        maxY: Math.max(acc.maxY, card.y + card.height / 2),
+      }),
+      { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity },
+    );
+
+    const fitToView = (): void => {
+      if (!Number.isFinite(bounds.minX) || !Number.isFinite(bounds.minY)) {
+        return;
+      }
+      const padding = 56;
+      const width = Math.max(bounds.maxX - bounds.minX, 1);
+      const height = Math.max(bounds.maxY - bounds.minY, 1);
+      const nextScale = clamp(
+        Math.min(
+          (app.screen.width - padding * 2) / width,
+          (app.screen.height - padding * 2) / height,
+          1.2,
+        ),
+        MIN_SCALE,
+        MAX_SCALE,
+      );
+      world.scale.set(nextScale);
+      world.x = app.screen.width / 2 - ((bounds.minX + bounds.maxX) / 2) * nextScale;
+      world.y = app.screen.height / 2 - ((bounds.minY + bounds.maxY) / 2) * nextScale;
+      setScale(nextScale);
+      updateVisibility();
+    };
+    homeRef.current = fitToView;
+    fitToView();
+
     stage.on('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onWindowPointerMove);
     window.addEventListener('pointerup', onWindowPointerUp);
     window.addEventListener('pointercancel', onWindowPointerUp);
-    window.addEventListener('resize', updateVisibility);
+    window.addEventListener('resize', fitToView);
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
     return () => {
       window.removeEventListener('pointermove', onWindowPointerMove);
       window.removeEventListener('pointerup', onWindowPointerUp);
       window.removeEventListener('pointercancel', onWindowPointerUp);
-      window.removeEventListener('resize', updateVisibility);
+      window.removeEventListener('resize', fitToView);
       canvas.removeEventListener('wheel', onWheel);
       homeRef.current = () => {};
       // Эффект инициализации объявлен выше и на размонтировании очищается
