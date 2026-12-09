@@ -6,6 +6,8 @@
 // ограничены деревом и ролью пользователя: любая ошибка RoleLookup
 // трактуется как недоступное дерево (ErrNotFound), а действие проверяется
 // матрицей authz (tree.search и tree.graph разрешены всем участникам).
+// Живые персоны скрыты от всех, кроме tree_admin: условие из пакета privacy
+// добавляется в SQL поиска, рекурсивного обхода и выборки узлов графа.
 //
 // Граф M2 состоит из узлов-персон и рёбер двух видов: parent-child и partner.
 // Рёбер-событий в M2 нет: событие пока не является ребром графа, его показ
@@ -31,6 +33,7 @@ import (
 	"strings"
 
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/authz"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/privacy"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -115,21 +118,26 @@ type RoleLookup interface {
 
 // Service — операции поиска и чтения среза графа.
 type Service struct {
-	pool  *pgxpool.Pool
-	roles RoleLookup
+	pool   *pgxpool.Pool
+	roles  RoleLookup
+	policy *privacy.Policy
 }
 
 // NewService собирает сервис поверх пула PostgreSQL. roles обязателен: без
-// него любая операция вернёт ошибку конфигурации.
+// него любая операция вернёт ошибку конфигурации. Политика приватности
+// создаётся внутри: сигнатура конструктора не меняется, чтобы сборку API не
+// приходилось править.
 func NewService(pool *pgxpool.Pool, roles RoleLookup) *Service {
-	return &Service{pool: pool, roles: roles}
+	return &Service{pool: pool, roles: roles, policy: privacy.New()}
 }
 
 // Search ищет персоны дерева по имени. Запрос обрезается, пустой запрос —
 // ErrValidation; limit по умолчанию DefaultSearchLimit, больше MaxSearchLimit
 // подрезается. Для каждой персоны возвращается лучшее совпавшее имя; порядок —
 // score по убыванию, затем фамилия и имя. Удалённые персоны не попадают в
-// выдачу.
+// выдачу. Живые персоны скрыты от всех, кроме tree_admin: для остальных
+// ролей запрос получает условие privacy.Policy.SQLCondition, а не фильтр в
+// памяти — скрытая персона не должна даже участвовать в выдаче.
 func (s *Service) Search(ctx context.Context, userID, treeID uuid.UUID, query string, limit int) ([]Hit, error) {
 	if err := validateID("пользователя", userID); err != nil {
 		return nil, err
@@ -143,11 +151,13 @@ func (s *Service) Search(ctx context.Context, userID, treeID uuid.UUID, query st
 	}
 	limit = normalizeSearchLimit(limit)
 
-	if err := s.authorize(ctx, userID, treeID, authz.ActionTreeSearch); err != nil {
+	role, err := s.authorizeRole(ctx, userID, treeID, authz.ActionTreeSearch)
+	if err != nil {
 		return nil, err
 	}
 
-	rows, err := s.pool.Query(ctx, searchSQL,
+	rows, err := s.pool.Query(ctx,
+		withPrivacy(searchSQL, s.policy, s.policy.HidesLiving(role), "p"),
 		treeID, normalized, likePattern(normalized), limit)
 	if err != nil {
 		return nil, fmt.Errorf("treeview: поиск по именам: %w", err)
@@ -175,7 +185,11 @@ func (s *Service) Search(ctx context.Context, userID, treeID uuid.UUID, query st
 // выбранными узлами. Глубина 0 допустима (только центр и его партнёры),
 // значения больше MaxDepth подрезаются, отрицательные трактуются как
 // отсутствующее значение. Несуществующая, удалённая или чужая центральная
-// персона даёт ErrNotFound.
+// персона даёт ErrNotFound. Живые персоны скрыты от всех, кроме tree_admin:
+// условие privacy.Policy.SQLCondition попадает и в обход, и в выборку узлов,
+// поэтому живой центр для остальных ролей неотличим от несуществующего и даёт
+// ErrNotFound, а живой предок или партнёр не тянет за собой своих
+// родственников.
 func (s *Service) Graph(ctx context.Context, userID, treeID, centerID uuid.UUID, ancestorDepth, descendantDepth int) (Graph, error) {
 	if err := validateID("пользователя", userID); err != nil {
 		return Graph{}, err
@@ -189,17 +203,20 @@ func (s *Service) Graph(ctx context.Context, userID, treeID, centerID uuid.UUID,
 	ancestorDepth = normalizeDepth(ancestorDepth)
 	descendantDepth = normalizeDepth(descendantDepth)
 
-	if err := s.authorize(ctx, userID, treeID, authz.ActionTreeGraph); err != nil {
+	role, err := s.authorizeRole(ctx, userID, treeID, authz.ActionTreeGraph)
+	if err != nil {
 		return Graph{}, err
 	}
+	hidesLiving := s.policy.HidesLiving(role)
 
-	candidates, err := s.graphCandidates(ctx, treeID, centerID, ancestorDepth, descendantDepth)
+	candidates, err := s.graphCandidates(ctx, treeID, centerID, ancestorDepth, descendantDepth, hidesLiving)
 	if err != nil {
 		return Graph{}, err
 	}
 	if len(candidates) == 0 {
 		// Пустой обход означает, что центр не принадлежит этому дереву,
-		// удалён или не существует: снаружи это одно и то же.
+		// удалён, не существует или скрыт политикой приватности: снаружи это
+		// одно и то же.
 		return Graph{}, ErrNotFound
 	}
 
@@ -213,7 +230,7 @@ func (s *Service) Graph(ctx context.Context, userID, treeID, centerID uuid.UUID,
 		ids[i] = candidate.personID
 	}
 
-	details, err := s.loadNodes(ctx, treeID, ids)
+	details, err := s.loadNodes(ctx, treeID, ids, hidesLiving)
 	if err != nil {
 		return Graph{}, err
 	}
@@ -255,8 +272,12 @@ type candidate struct {
 // graphCandidates собирает предков, потомков и партнёров персон, попавших в
 // обход. Обход ограничен глубиной и лимитом MaxGraphNodes+1: лишняя строка
 // нужна только для того, чтобы отличить «ровно лимит» от «больше лимита».
-func (s *Service) graphCandidates(ctx context.Context, treeID, centerID uuid.UUID, ancestorDepth, descendantDepth int) ([]candidate, error) {
-	rows, err := s.pool.Query(ctx, graphCandidatesSQL,
+// hidesLiving добавляет условие скрытия живых к каждой ссылке на person в
+// рекурсивном CTE: скрытая персона не попадает в срез и не становится мостом
+// к своим видимым родственникам.
+func (s *Service) graphCandidates(ctx context.Context, treeID, centerID uuid.UUID, ancestorDepth, descendantDepth int, hidesLiving bool) ([]candidate, error) {
+	rows, err := s.pool.Query(ctx,
+		withPrivacy(graphCandidatesSQL, s.policy, hidesLiving, "p", "parent", "child", "partner"),
 		treeID, centerID, ancestorDepth, descendantDepth, MaxGraphNodes+1)
 	if err != nil {
 		return nil, fmt.Errorf("treeview: обход графа: %w", err)
@@ -279,8 +300,11 @@ func (s *Service) graphCandidates(ctx context.Context, treeID, centerID uuid.UUI
 
 // loadNodes читает краткие данные выбранных персон: имя для показа, пол и
 // границы дат рождения и смерти. Карта, а не срез: порядок узлов задаёт обход.
-func (s *Service) loadNodes(ctx context.Context, treeID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]Node, error) {
-	rows, err := s.pool.Query(ctx, nodesSQL, ids, treeID)
+// Условие скрытия живых повторяется и здесь: если персона стала живой между
+// обходом и выборкой данных, узел не должен появиться без пары в обходе.
+func (s *Service) loadNodes(ctx context.Context, treeID uuid.UUID, ids []uuid.UUID, hidesLiving bool) (map[uuid.UUID]Node, error) {
+	rows, err := s.pool.Query(ctx,
+		withPrivacy(nodesSQL, s.policy, hidesLiving, "p"), ids, treeID)
 	if err != nil {
 		return nil, fmt.Errorf("treeview: прочитать узлы графа: %w", err)
 	}
@@ -332,21 +356,52 @@ func (s *Service) loadEdges(ctx context.Context, treeID uuid.UUID, ids []uuid.UU
 	return edges, nil
 }
 
-// authorize проверяет роль пользователя в дереве и действие матрицы authz.
+// authorizeRole проверяет роль пользователя в дереве и действие матрицы authz,
+// возвращая роль: поиску и графу она нужна, чтобы решить, скрывать ли живых.
 // Любая ошибка RoleLookup трактуется как недоступное дерево: так чужое дерево
 // неотличимо от несуществующего.
-func (s *Service) authorize(ctx context.Context, userID, treeID uuid.UUID, action authz.Action) error {
+func (s *Service) authorizeRole(ctx context.Context, userID, treeID uuid.UUID, action authz.Action) (authz.Role, error) {
 	if s.roles == nil {
-		return errors.New("treeview: RoleLookup не подключён")
+		return "", errors.New("treeview: RoleLookup не подключён")
 	}
 	role, err := s.roles.RoleOf(ctx, userID, treeID)
 	if err != nil {
-		return ErrNotFound
+		return "", ErrNotFound
 	}
 	if !authz.Can(role, action) {
-		return ErrForbidden
+		return "", ErrForbidden
 	}
-	return nil
+	return role, nil
+}
+
+// authorize проверяет роль пользователя в дереве и действие матрицы authz.
+// Оставлен для вызовов, которым роль после проверки не нужна.
+func (s *Service) authorize(ctx context.Context, userID, treeID uuid.UUID, action authz.Action) error {
+	_, err := s.authorizeRole(ctx, userID, treeID, action)
+	return err
+}
+
+// privacyMarker ограничивает место в SQL, куда подставляется условие скрытия
+// живых для конкретного алиаса person. Маркер — комментарий SQL, поэтому даже
+// забытая подстановка не ломает запрос, а тест проверяет, что маркеров не
+// осталось.
+func privacyMarker(alias string) string {
+	return "/*privacy:" + alias + "*/"
+}
+
+// withPrivacy подставляет в запрос условия «живые скрыты» для перечисленных
+// алиасов person. Если роль видит живых, маркеры просто удаляются, и запрос
+// остаётся прежним. Сами условия берутся из privacy.Policy — единого правила,
+// а не дублируются по запросам.
+func withPrivacy(query string, policy *privacy.Policy, hidesLiving bool, aliases ...string) string {
+	for _, alias := range aliases {
+		condition := ""
+		if hidesLiving {
+			condition = policy.SQLCondition(alias)
+		}
+		query = strings.ReplaceAll(query, privacyMarker(alias), condition)
+	}
+	return query
 }
 
 // normalizeSearchQuery обрезает запрос, схлопывает пробелы, приводит к нижнему
@@ -422,6 +477,7 @@ func validateID(what string, id uuid.UUID) error {
 // каждой персоны. Оценка — сходство триграмм плюс небольшой бонус за вхождение
 // подстроки, но не больше единицы; так точное вхождение фамилии обгоняет
 // дальние триграммные совпадения. Фильтр — ILIKE или порог pg_trgm (%).
+// Маркер privacy:p — место условия скрытия живых, подставляемого withPrivacy.
 const searchSQL = `
 WITH matches AS (
     SELECT n.id AS name_id,
@@ -439,6 +495,7 @@ WITH matches AS (
     WHERE n.tree_id = $1
       AND p.tree_id = $1
       AND p.deleted_at IS NULL
+      /*privacy:p*/
       AND n.full_text <> ''
       AND (n.full_text ILIKE $3 ESCAPE '\' OR n.full_text % $2)
 ),
@@ -463,13 +520,16 @@ LIMIT $4`
 // UNION (а не UNION ALL) в рекурсивной части не даёт обходу размножаться на
 // циклах: одна и та же пара (персона, глубина) встречается один раз, а глубина
 // ограничена параметром. Партнёры добавляются одним шагом и повторно не
-// раскрываются.
+// раскрываются. Маркеры privacy:<алиас> — места условий скрытия живых,
+// подставляемых withPrivacy; они стоят у каждой ссылки на person, включая
+// центр, поэтому живой центр не даёт обхода вовсе.
 const graphCandidatesSQL = `
 WITH RECURSIVE
 up(person_id, distance) AS (
     SELECT p.id, 0
     FROM person p
     WHERE p.id = $2 AND p.tree_id = $1 AND p.deleted_at IS NULL
+      /*privacy:p*/
   UNION
     SELECT l.parent_id, up.distance + 1
     FROM up
@@ -481,12 +541,14 @@ up(person_id, distance) AS (
       ON parent.id = l.parent_id
      AND parent.tree_id = $1
      AND parent.deleted_at IS NULL
+     /*privacy:parent*/
     WHERE up.distance < $3
 ),
 down(person_id, distance) AS (
     SELECT p.id, 0
     FROM person p
     WHERE p.id = $2 AND p.tree_id = $1 AND p.deleted_at IS NULL
+      /*privacy:p*/
   UNION
     SELECT l.child_id, down.distance + 1
     FROM down
@@ -498,6 +560,7 @@ down(person_id, distance) AS (
       ON child.id = l.child_id
      AND child.tree_id = $1
      AND child.deleted_at IS NULL
+     /*privacy:child*/
     WHERE down.distance < $4
 ),
 base AS (
@@ -522,6 +585,7 @@ partners AS (
       ON partner.id = fp2.person_id
      AND partner.tree_id = $1
      AND partner.deleted_at IS NULL
+     /*privacy:partner*/
     GROUP BY fp2.person_id
 )
 SELECT person_id, min(distance) AS distance
@@ -536,7 +600,8 @@ LIMIT $5`
 
 // nodesSQL читает краткие данные узлов. Предпочтительное имя — первым,
 // fallback — самое старое имя персоны. Даты берутся из date_expression только
-// того же дерева; NULL остаётся nil.
+// того же дерева; NULL остаётся nil. Маркер privacy:p — место условия скрытия
+// живых, подставляемого withPrivacy.
 const nodesSQL = `
 SELECT p.id,
        p.sex,
@@ -560,7 +625,8 @@ LEFT JOIN date_expression death
       AND death.tree_id = p.tree_id
 WHERE p.id = ANY($1::uuid[])
   AND p.tree_id = $2
-  AND p.deleted_at IS NULL`
+  AND p.deleted_at IS NULL
+  /*privacy:p*/`
 
 // edgesSQL читает рёбра между выбранными узлами. Пара партнёров встречается
 // один раз (a.person_id < b.person_id), даже если у людей несколько союзов;

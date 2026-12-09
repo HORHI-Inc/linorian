@@ -15,7 +15,11 @@
 //
 // Приватность. Экспорт доступен только участнику с правом tree.update
 // (tree_admin и editor): просмотрщик и исследователь получают отказ. Мягко
-// удалённые сущности в архив не попадают, как и данные чужих деревьев.
+// удалённые сущности в архив не попадают, как и данные чужих деревьев. Если
+// экспорт выполняет не tree_admin, из архива исключаются живые персоны и всё,
+// что ссылается только на них; такой архив помечается блоком privacy с
+// livingExcluded = true. Импорт не меняется: он принимает и полный, и
+// сокращённый архив.
 //
 // Пакет не знает о HTTP: разбор запросов и коды ответов — в handler.go,
 // операции с PostgreSQL — в store.go, проверка целостности архива — здесь.
@@ -62,6 +66,7 @@ type Archive struct {
 	SchemaVersion int           `json:"schemaVersion"`
 	ExportedAt    time.Time     `json:"exportedAt"`
 	Tree          TreeInfo      `json:"tree"`
+	Privacy       *PrivacyInfo  `json:"privacy,omitempty"`
 	Persons       []Person      `json:"persons"`
 	Names         []Name        `json:"names"`
 	Unions        []Union       `json:"unions"`
@@ -70,6 +75,14 @@ type Archive struct {
 	Events        []Event       `json:"events"`
 	Participants  []Participant `json:"participants"`
 	Dates         []Date        `json:"dates"`
+}
+
+// PrivacyInfo — ограничения приватности, с которыми собран архив. Блок
+// появляется, если экспорт выполнил не tree_admin: живые персоны и связанные
+// с ними данные в архив не попали. Администратор дерева получает полный архив
+// без этого блока.
+type PrivacyInfo struct {
+	LivingExcluded bool `json:"livingExcluded"`
 }
 
 // TreeInfo — параметры дерева, которые переносятся архивом. Владелец и

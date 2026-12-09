@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/authz"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/privacy"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/trees"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -60,27 +61,31 @@ type store interface {
 
 // Service — операции резервного копирования дерева.
 type Service struct {
-	store store
-	roles RoleLookup
+	store  store
+	roles  RoleLookup
+	policy *privacy.Policy
 }
 
 // NewService создаёт сервис архивов поверх пула PostgreSQL. roles проверяет
 // участие пользователя в дереве при экспорте; nil-пул допустим только для
-// сборки без базы — вызовы вернут ошибку, а не панику.
+// сборки без базы — вызовы вернут ошибку, а не панику. Политика приватности
+// создаётся внутри: сигнатура конструктора не меняется.
 func NewService(pool *pgxpool.Pool, roles RoleLookup) *Service {
-	return &Service{store: newPGStore(pool), roles: roles}
+	return &Service{store: newPGStore(pool), roles: roles, policy: privacy.New()}
 }
 
 // newService собирает сервис поверх произвольного хранилища. Используется
 // тестами, которым нужен round-trip без PostgreSQL.
 func newService(s store, roles RoleLookup) *Service {
-	return &Service{store: s, roles: roles}
+	return &Service{store: s, roles: roles, policy: privacy.New()}
 }
 
-// Export собирает полный архив дерева. Требуется право tree.update: экспорт
-// видит все данные дерева, поэтому просмотрщику и исследователю он запрещён.
+// Export собирает архив дерева. Требуется право tree.update: экспорт видит
+// все данные дерева, поэтому просмотрщику и исследователю он запрещён.
 // Посторонний получает ErrNotFound, а не ErrForbidden: существование чужого
-// дерева не раскрывается.
+// дерева не раскрывается. Для editor (не tree_admin) архив сокращается:
+// живые персоны и связанные с ними данные исключаются, а в блоке privacy
+// выставляется livingExcluded = true.
 func (s *Service) Export(ctx context.Context, userID, treeID uuid.UUID) (Archive, error) {
 	if err := validateID("пользователя", userID); err != nil {
 		return Archive{}, err
@@ -99,12 +104,13 @@ func (s *Service) Export(ctx context.Context, userID, treeID uuid.UUID) (Archive
 	if s.store == nil {
 		return Archive{}, errNotReady
 	}
+	hidesLiving := s.policy.HidesLiving(role)
 
 	snap, err := s.store.Snapshot(ctx, treeID)
 	if err != nil {
 		return Archive{}, err
 	}
-	return Archive{
+	archive := Archive{
 		SchemaVersion: FormatVersion,
 		ExportedAt:    time.Now().UTC(),
 		Tree:          snap.Tree,
@@ -116,7 +122,12 @@ func (s *Service) Export(ctx context.Context, userID, treeID uuid.UUID) (Archive
 		Events:        snap.Events,
 		Participants:  snap.Participants,
 		Dates:         snap.Dates,
-	}, nil
+	}
+	if hidesLiving {
+		archive = excludeLiving(archive)
+		archive.Privacy = &PrivacyInfo{LivingExcluded: true}
+	}
+	return archive, nil
 }
 
 // Import создаёт новое дерево текущего пользователя и переносит в него все
