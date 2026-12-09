@@ -4,6 +4,7 @@ import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PersonPage } from './pages/PersonPage';
+import { TreeCanvasPage } from './pages/TreeCanvasPage';
 import { TreePage } from './pages/TreePage';
 import { TreesPage } from './pages/TreesPage';
 
@@ -22,6 +23,7 @@ export function App() {
         <Route path="/" element={<Navigate to="/trees" replace />} />
         <Route path="/trees" element={<TreesPage />} />
         <Route path="/trees/:treeId" element={<TreePage />} />
+        <Route path="/trees/:treeId/tree" element={<TreeCanvasPage />} />
         <Route path="/persons/:personId" element={<PersonPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
