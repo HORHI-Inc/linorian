@@ -4,6 +4,7 @@ import type {
   Person,
   PersonEvent,
   PersonName,
+  SearchHit,
   Sex,
   Tree,
   TreeWithRole,
@@ -16,6 +17,40 @@ import type {
  */
 export interface TreeListPayload {
   trees: Tree[];
+}
+
+/** Тело создания и изменения имени персоны. */
+export interface PersonNameInput {
+  kind?: string;
+  given?: string;
+  surname?: string;
+  patronymic?: string;
+  preferred?: boolean;
+}
+
+/** Тело создания персоны: первое имя обязательно, остальное — по умолчанию. */
+export interface PersonCreateInput {
+  name: PersonNameInput;
+  sex: Sex;
+  livingStatus: LivingStatus;
+}
+
+/** Дата события в запросе: исходная строка и точность. */
+export interface EventDateInput {
+  raw: string;
+  calendar?: string;
+  precision?: string;
+  qualifier?: string;
+}
+
+/** Тело создания события: тип, необязательная дата и участники. */
+export interface EventCreateInput {
+  kind: string;
+  customKind?: string;
+  date?: EventDateInput;
+  placeText?: string;
+  description?: string;
+  participants: Array<{ personId: string; role: string }>;
 }
 
 /** Ошибка API: HTTP-статус, стабильный код и сообщение для пользователя. */
@@ -160,6 +195,24 @@ export async function login(email: string, password: string): Promise<User> {
   });
 }
 
+/**
+ * Регистрация учётной записи.
+ *
+ * Успех — 201 и созданная учётная запись; сессию сервер не открывает, после
+ * регистрации клиент входит через {@link login}. Повторный email — 409
+ * `email_taken`.
+ */
+export async function register(
+  email: string,
+  password: string,
+  displayName: string,
+): Promise<User> {
+  return apiFetch<User>('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email, password, displayName }),
+  });
+}
+
 /** Выход: отзывает сессию, если она есть; сервер отвечает 204. */
 export async function logout(): Promise<void> {
   await apiFetch<void>('/auth/logout', { method: 'POST' });
@@ -234,18 +287,77 @@ export async function getPerson(personId: string): Promise<Person> {
 }
 
 /**
+ * События персоны по `/persons/{personId}/events`.
+ *
+ * Это отдельная выборка: карточка `GET /persons/{id}` имён и событий не
+ * содержит. Ответ — `{events: [...]}`.
+ */
+export async function getPersonEvents(personId: string): Promise<PersonEvent[]> {
+  const payload = await apiFetch<unknown>(
+    `/persons/${encodeURIComponent(personId)}/events`,
+  );
+  return parseEventList(payload);
+}
+
+/**
+ * Создать персону с первым именем.
+ *
+ * `POST /trees/{treeId}/persons` возвращает персону без имён и событий —
+ * карточка догрузит их отдельными запросами.
+ */
+export async function createPerson(
+  treeId: string,
+  input: PersonCreateInput,
+): Promise<Person> {
+  const payload = await apiFetch<unknown>(
+    `/trees/${encodeURIComponent(treeId)}/persons`,
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+  const person = parsePerson(payload);
+  if (person.id === '') {
+    throw new ApiError(500, 'invalid_response', 'Сервер вернул персону без идентификатора.');
+  }
+  return person;
+}
+
+/** Добавить персоне вариант имени. */
+export async function addPersonName(
+  personId: string,
+  input: PersonNameInput,
+): Promise<void> {
+  await apiFetch<unknown>(`/persons/${encodeURIComponent(personId)}/names`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+/** Создать событие с участником-субъектом; возвращает созданное событие. */
+export async function createEvent(
+  treeId: string,
+  input: EventCreateInput,
+): Promise<PersonEvent | null> {
+  const payload = await apiFetch<unknown>(
+    `/trees/${encodeURIComponent(treeId)}/events`,
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+  return parsePersonEvent(payload);
+}
+
+/**
  * Поиск персон по имени внутри дерева.
  *
- * Ответ поиска в спеке M2 — персона, совпавшее имя и оценка; до фиксации
- * контракта берём только персон, чтобы экран мог показать результаты без
- * привязки к форме оценки.
+ * Ответ — `{hits: [{personId, display, score, ...}]}`; отдаём совпадения как
+ * есть, чтобы панель поиска показывала краткое имя и ссылку на карточку.
  */
-export async function searchPersons(treeId: string, query: string): Promise<Person[]> {
+export async function searchPersons(
+  treeId: string,
+  query: string,
+): Promise<SearchHit[]> {
   const params = new URLSearchParams({ q: query });
   const payload = await apiFetch<unknown>(
     `/trees/${encodeURIComponent(treeId)}/search?${params.toString()}`,
   );
-  return parsePersonList(payload);
+  return parseSearchHits(payload);
 }
 
 function parseSex(value: unknown): Sex {
@@ -485,5 +597,78 @@ export function parsePersonList(value: unknown): Person[] {
     }
   }
   return persons;
+}
+
+/** Разобрать список событий: массив, `{events}` или `{items}`. */
+export function parseEventList(value: unknown): PersonEvent[] {
+  const items = Array.isArray(value)
+    ? value
+    : isRecord(value)
+      ? (pickArray(value, 'events', 'items', 'results') ?? [])
+      : [];
+
+  const events: PersonEvent[] = [];
+  for (const item of items) {
+    const event = parsePersonEvent(item);
+    if (event !== null) {
+      events.push(event);
+    }
+  }
+  return events;
+}
+
+function parseSearchHit(value: unknown): SearchHit | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const personId = pickString(value, 'personId', 'person_id', 'id');
+  if (personId === undefined) {
+    return null;
+  }
+
+  const given = pickString(value, 'given', 'givenNames', 'given_names');
+  const surname = pickString(value, 'surname', 'familyName', 'family_name');
+  const display =
+    pickString(value, 'display', 'displayName', 'display_name', 'fullText', 'full_text') ??
+    [given, surname].filter((part): part is string => part !== undefined).join(' ');
+
+  const hit: SearchHit = { personId, display };
+  const nameId = pickString(value, 'nameId', 'name_id');
+  if (nameId !== undefined) {
+    hit.nameId = nameId;
+  }
+  if (given !== undefined) {
+    hit.given = given;
+  }
+  if (surname !== undefined) {
+    hit.surname = surname;
+  }
+  const patronymic = pickString(value, 'patronymic');
+  if (patronymic !== undefined) {
+    hit.patronymic = patronymic;
+  }
+  const score = pickNumber(value, 'score');
+  if (score !== undefined) {
+    hit.score = score;
+  }
+  return hit;
+}
+
+/** Разобрать ответ поиска `{hits: [...]}` (для совместимости — `results`). */
+export function parseSearchHits(value: unknown): SearchHit[] {
+  const items = Array.isArray(value)
+    ? value
+    : isRecord(value)
+      ? (pickArray(value, 'hits', 'results', 'items') ?? [])
+      : [];
+
+  const hits: SearchHit[] = [];
+  for (const item of items) {
+    const hit = parseSearchHit(item);
+    if (hit !== null) {
+      hits.push(hit);
+    }
+  }
+  return hits;
 }
 

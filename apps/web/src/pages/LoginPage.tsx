@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 
@@ -102,8 +102,7 @@ export function LoginPage() {
           </form>
 
           <p className="form-hint">
-            Регистрация учётной записи появится в следующей части. Пока вход
-            доступен только созданным заранее пользователям.
+            Нет учётной записи? <Link to="/register">Зарегистрироваться</Link>
           </p>
         </div>
       </section>

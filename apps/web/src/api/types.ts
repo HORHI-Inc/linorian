@@ -71,6 +71,22 @@ export interface PersonEvent {
   description?: string | null;
 }
 
+/**
+ * Совпадение поиска по именам (`GET /trees/{treeId}/search`).
+ *
+ * `display` — краткое «Имя Фамилия»; отчество приходит отдельно и в
+ * отображение не входит.
+ */
+export interface SearchHit {
+  personId: string;
+  nameId?: string;
+  display: string;
+  surname?: string;
+  given?: string;
+  patronymic?: string;
+  score?: number;
+}
+
 /** Персона в объёме, который нужен карточке и списку дерева. */
 export interface Person {
   id: string;

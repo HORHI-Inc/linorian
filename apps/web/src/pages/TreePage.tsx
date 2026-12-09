@@ -5,6 +5,7 @@ import type { Person, TreeWithRole } from '../api/types';
 import { humanErrorMessage } from '../lib/errors';
 import { ROLE_LABELS } from '../lib/labels';
 import { personDisplayName, personInitials, personLifespan } from '../lib/person';
+import { SearchPanel } from './SearchPanel';
 
 /**
  * Страница дерева: список персон и точка входа в карточку.
@@ -16,7 +17,6 @@ export function TreePage() {
   const [persons, setPersons] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [addHint, setAddHint] = useState(false);
 
   const load = useCallback(async () => {
     if (treeId === undefined) {
@@ -74,22 +74,16 @@ export function TreePage() {
           >
             Открыть дерево
           </Link>
-          <button
+          <Link
             className="button button--primary"
-            type="button"
-            onClick={() => setAddHint((value) => !value)}
+            to={`/trees/${treeId ?? ''}/persons/new`}
           >
             Добавить персону
-          </button>
+          </Link>
         </div>
       </header>
 
-      {addHint && (
-        <p className="alert alert--info" role="status">
-          Добавление персон появится в следующей части: форма и API уже
-          готовятся. Пока дерево показывает только сохранённые персоны.
-        </p>
-      )}
+      {treeId !== undefined && <SearchPanel treeId={treeId} />}
 
       {loading && (
         <p className="state" role="status">
