@@ -64,6 +64,16 @@ export function TreePage() {
           )}
         </div>
         <div className="page-actions">
+          <Link
+            className="button button--ghost"
+            to={
+              persons.length > 0
+                ? `/trees/${treeId ?? ''}/tree?centerPersonId=${encodeURIComponent(persons[0].id)}`
+                : `/trees/${treeId ?? ''}/tree`
+            }
+          >
+            Открыть дерево
+          </Link>
           <button
             className="button button--primary"
             type="button"
@@ -140,8 +150,8 @@ export function TreePage() {
       )}
 
       <p className="muted footnote">
-        Визуализация дерева на Canvas появится отдельным этапом. Сейчас страница
-        показывает каркас данных: персоны и переходы в карточки.
+        Вид дерева на Canvas открывается кнопкой «Открыть дерево». Список
+        персон ниже остаётся доступной альтернативой для браузеров без WebGL.
       </p>
     </div>
   );
