@@ -3,7 +3,7 @@
 Интерактивный вид дерева из среза графа: PixiJS-канвас, чистая раскладка и
 доступный fallback. Требования — [вид «по родословной»](../../../../docs/design/lineage-view.md),
 [ADR-005](../../../../docs/adr/ADR-005-canvas-webgl-tree.md), контракт графа —
-[OpenAPI 0.5.0](../../../../docs/api/openapi.yaml) и [соглашения API](../../../../docs/api/api-design.md).
+[OpenAPI 0.6.0](../../../../docs/api/openapi.yaml) и [соглашения API](../../../../docs/api/api-design.md).
 
 ## Файлы
 

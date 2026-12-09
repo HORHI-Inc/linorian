@@ -45,9 +45,11 @@ LINORIAN — это не просто конструктор генеалоги�
 6. **Collaborative research** — несколько исследователей ведут дерево и согласовывают изменения.
 7. **Long-term preservation** — полные резервные копии и проверенное восстановление данных.
 
-## Состояние
+## Состояние: первый релиз
 
-Текущее состояние работ — только на [доске](BOARD.md): что в работе, что ждёт решения, что уже готово.
+**v1.0.0 — 9 декабря 2026.** Phase 1 «LINORIAN Core» закрыта: личность и доступ, деревья и роли, персоны и имена, семейные союзы и связи, события и генеалогические даты, поиск и срез графа, история изменений, веб-приложение с интерактивным деревом и карточкой персоны, экспорт SVG/PDF, полный экспорт и импорт дерева, демо-набор Романовых.
+
+Что изменилось — в [CHANGELOG.md](CHANGELOG.md); текущее состояние работ — только на [доске](BOARD.md).
 
 ## Быстрый старт
 
@@ -96,8 +98,9 @@ linorian/
 | [PLAN.md](PLAN.md) | этапы, риски, ресурсы |
 | [docs/requirements/](docs/requirements/) | SRS и перечень требований ТЗ, приоритеты, критерии приёмки |
 | [docs/architecture/](docs/architecture/) | обзор архитектуры, функциональная и прикладная, модель данных, инфраструктура, приватность, branch sync, эволюция сервисов |
-| [ТЗ v0.3](<docs/architecture/GKMS LINORIAN_ТЗ_v0.3.md>) | техническое задание GKMS LINORIAN: рабочая версия; версия для владельца — `GKMS LINORIAN_ТЗ_v0.3.docx` в корне, прошлые редакции — [архив](docs/architecture/archive/) |
+| [ТЗ v1.0](<docs/architecture/GKMS LINORIAN_ТЗ_v1.0.md>) | техническое задание GKMS LINORIAN: рабочая версия; версия для владельца — `GKMS LINORIAN_ТЗ_v1.0.docx` в корне, прошлые редакции — [архив](docs/architecture/archive/) |
 | [docs/VERSIONS.md](docs/VERSIONS.md) | реестр версий документов и правила их синхронизации |
+| [CHANGELOG.md](CHANGELOG.md) | история версий продукта |
 | [docs/api/](docs/api/) | соглашения API и контракт [OpenAPI](docs/api/openapi.yaml) |
 | [docs/integrations/](docs/integrations/) | Telegram, Immich, соцсети, архивы России и СНГ |
 | [docs/migration/myheritage.md](docs/migration/myheritage.md) | мастерская миграции с MyHeritage |
