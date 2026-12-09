@@ -1,17 +1,21 @@
 openapi: 3.1.0
 info:
   title: LINORIAN API
-  version: 0.5.0
+  version: 0.6.0
   description: |
-    Контракт HTTP API LINORIAN версии 0.5.0 — этапы M1 «Личность, деревья и
-    доступ» и M2 «Ядро генеалогии L1».
+    Контракт HTTP API LINORIAN версии 0.6.0 — этапы M1 «Личность, деревья и
+    доступ», M2 «Ядро генеалогии L1» и возможности первого релиза Phase 1.
 
     M1: учётные записи и сессии, деревья, участие, роли и приглашения.
     M2: персоны и варианты имён, семейные союзы и партнёры, связи
     родитель–ребёнок, события и участники, генеалогические даты, поиск по
-    именам, срез графа дерева и история изменений. В контракте только
-    реализованные маршруты; пути следующих этапов (источники, доказательства,
-    медиа, импорт, публикация) в него не входят.
+    именам, срез графа дерева и история изменений.
+
+    0.6.0: полный экспорт и импорт дерева резервным архивом
+    `linorian-archive/1`, экспорт сцены дерева в SVG и PDF, события персоны
+    для карточки. В контракте только реализованные маршруты; пути следующих
+    этапов (источники, доказательства, медиа, публикация, фоновые задачи,
+    GEDCOM) в него не входят.
 
     Аутентификация — cookie сессии `linorian_session`: HttpOnly, SameSite=Lax,
     Path=/, срок 30 дней, Secure при APP_ENV=prod. Все защищённые маршруты
@@ -56,6 +60,10 @@ tags:
     description: Ограниченный срез графа дерева (M2).
   - name: revisions
     description: История изменений доменных сущностей (M2).
+  - name: archive
+    description: Полный экспорт и импорт дерева резервным архивом (0.6.0).
+  - name: export
+    description: Экспорт сцены дерева в SVG и PDF (0.6.0).
 security:
   - sessionCookie: []
 paths:
@@ -684,6 +692,54 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /persons/{personId}/events:
+    parameters:
+      - $ref: '#/components/parameters/PersonId'
+    get:
+      tags: [events]
+      operationId: listPersonEvents
+      summary: События персоны
+      description: |
+        Возвращает события, в которых участвует персона, свежие первыми.
+        Дерево определяется по самой персоне; доступно любой роли участия,
+        посторонний и удалённая персона неотличимы — 404. `limit` по
+        умолчанию 50, значения больше 100 подрезаются до 100; `offset`
+        пропускает записи. Отрицательные или нечисловые значения дают 400
+        `validation_error`. Ответ — та же оболочка `{events}`, что у событий
+        дерева.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Размер страницы; 0 или отсутствие — 50, максимум 100.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          description: Число пропускаемых записей.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: События персоны с датами.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -1418,6 +1474,254 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  # --- 0.6.0: резервный архив дерева и экспорт сцены ---
+  /trees/import:
+    post:
+      tags: [archive]
+      operationId: importTreeArchive
+      summary: Импортировать дерево из архива
+      description: |
+        Создаёт новое дерево текущего пользователя из резервного архива
+        `linorian-archive/1` и переносит в него все сущности с новыми
+        идентификаторами, восстанавливая связи по карте старый → новый.
+        Владельцем нового дерева становится текущий пользователь; исходное
+        дерево и существующие данные не меняются, поэтому один архив можно
+        импортировать многократно — каждый импорт даёт независимое дерево.
+        Операция синхронная и выполняется одной транзакцией: при ошибке не
+        остаётся ни дерева, ни части сущностей. Отдельного права в дереве не
+        требуется: импорт доступен любой действующей сессии.
+
+        Тело — JSON-архив не больше 50 МБ (52 428 800 байт). Проверяются
+        версия формата, непустое имя дерева, уникальность идентификаторов,
+        ссылки между сущностями, допустимые значения перечислений и лимит
+        100 000 персон. Превышение лимита тела обработчик 0.6.0 относит к
+        400 `validation_error` с сообщением «архив больше 50 МБ»; 413 —
+        целевой код контракта до унификации (см. `ArchiveTooLarge`).
+      requestBody:
+        required: true
+        description: Архив `linorian-archive/1`; не больше 50 МБ.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Archive'
+      responses:
+        '201':
+          description: Дерево создано; возвращены оно и статистика импорта.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/ArchiveTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/export:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [archive]
+      operationId: exportTreeArchive
+      summary: Экспортировать дерево архивом
+      description: |
+        Отдаёт полный резервный архив дерева в формате `linorian-archive/1`
+        вложением `linorian-tree-<treeId>.json`. Архив содержит все живые
+        (не мягко удалённые) сущности дерева — персоны, имена, союзы,
+        партнёров, связи, события, участников и выражения дат — и
+        самодостаточен: идентификаторы исходные, связи по идентификаторам.
+        Пагинации нет. Мягко удалённые сущности и данные чужих деревьев в
+        архив не попадают; приватные персоны не фильтруются, потому что
+        экспорт доступен только тем, кому можно доверять полный состав
+        дерева.
+
+        Требуются права `tree_admin` или `editor`: `researcher` и `viewer`
+        получают 403, посторонний — 404. Ответ не кэшируется.
+      responses:
+        '200':
+          description: Архив дерева вложением.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="linorian-tree-<treeId>.json"`.'
+              schema:
+                type: string
+            Cache-Control:
+              description: '`no-store` — архив не кэшируется.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Archive'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/export.svg:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [export]
+      operationId: exportTreeSVG
+      summary: Экспортировать сцену дерева в SVG
+      description: |
+        Строит сцену дерева вокруг центральной персоны — карточки, линии
+        `parent-child` и `partner`, поколения — и отдаёт самостоятельный
+        SVG 1.1 документ вложением `linorian-tree-<treeId>.svg`. Внешних
+        ресурсов и шрифтов нет: используются только системные семейства.
+        Имена и подписи хранятся в UTF-8 и экранируются как XML-текст
+        (`& < > " '`), поэтому кириллица отображается как есть, а имена из
+        базы не могут сломать документ или внедрить разметку.
+
+        Параметры повторяют срез графа: `centerPersonId` обязателен,
+        глубины предков и потомков 0–5 (по умолчанию 2, больше 5
+        подрезается), сцена ограничена 500 узлами. Доступно любой роли
+        участия; посторонний получает 404. Ответ не кэшируется.
+      parameters:
+        - name: centerPersonId
+          in: query
+          required: true
+          description: Центральная персона сцены.
+          schema:
+            type: string
+            format: uuid
+        - name: ancestorDepth
+          in: query
+          required: false
+          description: Глубина предков, 0–5; отсутствие — 2, 0 — без предков.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 5
+            default: 2
+        - name: descendantDepth
+          in: query
+          required: false
+          description: Глубина потомков, 0–5; отсутствие — 2, 0 — без потомков.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 5
+            default: 2
+      responses:
+        '200':
+          description: SVG-документ вложением.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="linorian-tree-<treeId>.svg"`.'
+              schema:
+                type: string
+            Cache-Control:
+              description: '`private, no-store` — сцена содержит персональные данные.'
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: '`nosniff`.'
+              schema:
+                type: string
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+                description: Самостоятельный SVG 1.1 документ в UTF-8.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/export.pdf:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [export]
+      operationId: exportTreePDF
+      summary: Экспортировать сцену дерева в PDF
+      description: |
+        Отдаёт ту же сцену дерева, что и SVG, документом PDF формата A3
+        landscape вложением `linorian-tree-<treeId>.pdf`. Сцена целиком
+        масштабируется и центрируется на странице; документ начинается с
+        `%PDF`. Внешние файлы шрифтов не подключаются: используется
+        встроенный core-шрифт Helvetica (Windows-1252), поэтому кириллица
+        транслитерируется в латиницу, а символы вне таблицы заменяются на
+        `?`. Это ограничение первой версии; полная кириллица требует
+        внедрения TTF-шрифта и появится отдельной задачей (SVG кириллицу
+        сохраняет).
+
+        Параметры те же, что у SVG: `centerPersonId` обязателен, глубины
+        0–5 (по умолчанию 2), не больше 500 узлов. Доступно любой роли
+        участия; посторонний получает 404. Ответ не кэшируется.
+      parameters:
+        - name: centerPersonId
+          in: query
+          required: true
+          description: Центральная персона сцены.
+          schema:
+            type: string
+            format: uuid
+        - name: ancestorDepth
+          in: query
+          required: false
+          description: Глубина предков, 0–5; отсутствие — 2, 0 — без предков.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 5
+            default: 2
+        - name: descendantDepth
+          in: query
+          required: false
+          description: Глубина потомков, 0–5; отсутствие — 2, 0 — без потомков.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 5
+            default: 2
+      responses:
+        '200':
+          description: PDF-документ вложением.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="linorian-tree-<treeId>.pdf"`.'
+              schema:
+                type: string
+            Cache-Control:
+              description: '`private, no-store` — сцена содержит персональные данные.'
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: '`nosniff`.'
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                description: PDF A3 landscape; текст транслитерирован в латиницу.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 components:
   securitySchemes:
     sessionCookie:
@@ -1531,8 +1835,9 @@ components:
         Запрос нельзя разобрать или параметры не прошли проверку. Коды:
         `bad_request` — тело не JSON-объект (identity); `validation_failed` —
         поля учётной записи; `validation_error` — UUID в пути или запросе,
-        значения справочников, даты, лимиты и тело запросов деревьев и
-        сущностей M2.
+        значения справочников, даты, лимиты, тело запросов деревьев и
+        сущностей M2, события персоны и архив импорта (включая превышение
+        лимита 50 МБ в текущей реализации).
       headers:
         X-Request-ID:
           $ref: '#/components/headers/RequestId'
@@ -1596,8 +1901,8 @@ components:
     Forbidden:
       description: |
         Пользователь видит дерево, но его роль не позволяет действие: правка
-        персон, союзов, связей и событий доступна `tree_admin` и `editor`.
-        Код `forbidden`.
+        персон, союзов, связей и событий и полный экспорт архива доступны
+        `tree_admin` и `editor`. Код `forbidden`.
       headers:
         X-Request-ID:
           $ref: '#/components/headers/RequestId'
@@ -1614,8 +1919,9 @@ components:
     NotFound:
       description: |
         Дерево, участник, приглашение или сущность M2 (персона, имя, союз,
-        связь, событие) не найдены либо недоступны. Чужое дерево неотличимо от
-        несуществующего — 404, а не 403. Коды: `not_found`, `invitation_invalid`
+        связь, событие) не найдены либо недоступны; для экспорта сцены — также
+        центральная персона. Чужое дерево неотличимо от несуществующего —
+        404, а не 403. Коды: `not_found`, `invitation_invalid`
         (неизвестный или отозванный токен приглашения).
       headers:
         X-Request-ID:
@@ -1638,8 +1944,9 @@ components:
     Conflict:
       description: |
         Конфликт состояния. Коды: `conflict` (несовпадение версии персоны или
-        союза, дубликат участника союза или связи M2), `email_taken` (учётная
-        запись с таким email уже есть), `too_many_admins` (на дереве уже три
+        союза, дубликат участника союза или связи M2, архив импорта,
+        противоречащий ограничениям хранилища), `email_taken` (учётная запись с
+        таким email уже есть), `too_many_admins` (на дереве уже три
         `tree_admin`), `owner_protected` (владельца нельзя понизить или
         исключить), `invitation_used` (приглашение уже принято).
       headers:
@@ -1708,6 +2015,25 @@ components:
                 error:
                   code: request_too_large
                   message: тело запроса слишком велико
+    ArchiveTooLarge:
+      description: |
+        Тело запроса больше 50 МБ. Целевой код — 413 `request_too_large`;
+        обработчик импорта 0.6.0 относит превышение лимита к 400
+        `validation_error` с сообщением «архив больше 50 МБ», поэтому клиенту
+        нужно обрабатывать оба ответа до унификации кодов.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            request_too_large:
+              value:
+                error:
+                  code: request_too_large
+                  message: архив больше 50 МБ
     InternalServerError:
       description: |
         Внутренняя ошибка. Подробности остаются в логах и не уходят клиенту.
@@ -2649,12 +2975,343 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Revision'
-    # --- Схемы следующих этапов: пути для них в M2 ещё не реализованы ---
+    # --- Схемы 0.6.0: резервный архив дерева и импорт ---
+    Archive:
+      type: object
+      description: |
+        Резервный архив дерева `linorian-archive/1`: полный снимок всех живых
+        сущностей одного дерева. Идентификаторы — исходные UUID, связи — по
+        этим идентификаторам, `treeId` внутри сущностей не дублируется. Это
+        собственный формат LINORIAN, не GEDCOM; он предназначен для переноса
+        и восстановления дерева. При импорте все идентификаторы заменяются
+        новыми; любой массив может быть пустым.
+      required: [schemaVersion, exportedAt, tree, persons, names, unions, partners, links, events, participants, dates]
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+          description: Версия формата; архивы с другой версией отклоняются.
+        exportedAt:
+          type: string
+          format: date-time
+          description: Момент сборки архива, UTC.
+        tree:
+          $ref: '#/components/schemas/ArchiveTree'
+        persons:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArchivePerson'
+        names:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArchiveName'
+        unions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArchiveUnion'
+        partners:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArchivePartner'
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArchiveLink'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArchiveEvent'
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArchiveParticipant'
+        dates:
+          type: array
+          description: Выражения дат, на которые ссылаются персоны, союзы и события.
+          items:
+            $ref: '#/components/schemas/ArchiveDate'
+    ArchiveTree:
+      type: object
+      description: |
+        Параметры дерева в архиве. Владелец и служебные метки не переносятся:
+        при импорте владельцем становится текущий пользователь.
+      required: [name, visibility]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: Имя дерева; обрезается по краям, пустое недопустимо.
+        visibility:
+          type: string
+          enum: [private, public]
+          default: private
+          description: Видимость дерева; пустое значение при импорте становится `private`.
+    ArchivePerson:
+      type: object
+      description: |
+        Персона архива. Даты рождения и смерти — необязательные ссылки на
+        элементы `dates`; мягко удалённые персоны в архив не попадают.
+      required: [id, sex, livingStatus, visibility]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sex:
+          type: string
+          enum: [male, female, unknown]
+          default: unknown
+          description: Пустое значение при импорте становится `unknown`.
+        livingStatus:
+          type: string
+          enum: [living, deceased, unknown]
+          default: unknown
+        visibility:
+          type: string
+          enum: [tree, private]
+          default: tree
+        birthDateId:
+          type: [string, 'null']
+          format: uuid
+        deathDateId:
+          type: [string, 'null']
+          format: uuid
+        notes:
+          type: string
+    ArchiveName:
+      type: object
+      description: |
+        Вариант имени персоны. Пустой `kind` при импорте становится `other`;
+        отсутствующий `fullText` вычисляется из частей имени (нижний регистр,
+        ё → е, одиночные пробелы), как в остальном API.
+      required: [id, personId, kind, preferred]
+      properties:
+        id:
+          type: string
+          format: uuid
+        personId:
+          type: string
+          format: uuid
+          description: Ссылка на персону архива.
+        kind:
+          type: string
+          enum: [birth, married, alias, patronymic, religious, other]
+          default: other
+        given:
+          type: string
+        surname:
+          type: string
+        patronymic:
+          type: string
+        language:
+          type: string
+        script:
+          type: string
+        preferred:
+          type: boolean
+        fullText:
+          type: string
+          description: Нормализованная поисковая строка; при отсутствии вычисляется импортом.
+    ArchiveUnion:
+      type: object
+      description: Семейный союз архива; даты — необязательные ссылки на элементы `dates`.
+      required: [id, kind, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [marriage, partnership, cohabitation, unknown]
+          default: unknown
+        status:
+          type: string
+          enum: [current, divorced, widowed, ended, unknown]
+          default: unknown
+        startDateId:
+          type: [string, 'null']
+          format: uuid
+        endDateId:
+          type: [string, 'null']
+          format: uuid
+        placeText:
+          type: string
+        notes:
+          type: string
+    ArchivePartner:
+      type: object
+      description: |
+        Участник союза. Пара `unionId` + `personId` уникальна в пределах
+        архива, как и в базе.
+      required: [unionId, personId, role, position]
+      properties:
+        unionId:
+          type: string
+          format: uuid
+        personId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [partner, spouse, unknown]
+          default: unknown
+        position:
+          type: integer
+          minimum: 0
+    ArchiveLink:
+      type: object
+      description: |
+        Типизированная связь родитель–ребёнок. `certainty` — достоверность
+        связи, а не вероятность истинности утверждения. Тройка
+        `parentId` + `childId` + `kind` уникальна; персона не может быть
+        родителем самой себе.
+      required: [id, parentId, childId, kind, certainty]
+      properties:
+        id:
+          type: string
+          format: uuid
+        parentId:
+          type: string
+          format: uuid
+        childId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [biological, adoptive, step, foster, guardian, donor, social, unknown]
+          default: unknown
+        certainty:
+          type: string
+          enum: [confirmed, probable, disputed, unknown]
+          default: unknown
+        notes:
+          type: string
+    ArchiveEvent:
+      type: object
+      description: |
+        Событие архива. `kind` обязателен; для `kind: custom` обязателен
+        непустой `customKind`. Дата — необязательная ссылка на элемент
+        `dates`.
+      required: [id, kind]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [birth, death, marriage, divorce, residence, education, occupation, military, migration, award, custom]
+        customKind:
+          type: string
+          description: 'Обязателен для `kind: custom`; для остальных типов не сохраняется.'
+        dateId:
+          type: [string, 'null']
+          format: uuid
+        placeText:
+          type: string
+        description:
+          type: string
+    ArchiveParticipant:
+      type: object
+      description: |
+        Участник события с ролью. Тройка `eventId` + `personId` + `role`
+        уникальна в пределах архива.
+      required: [eventId, personId, role, position]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        personId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [subject, spouse, child, parent, witness, officiant, other]
+        position:
+          type: integer
+          minimum: 0
+    ArchiveDate:
+      type: object
+      description: |
+        Выражение даты архива. `raw` хранится всегда; `earliest`/`latest` —
+        нормализованный интервал, если он известен. Если границы не заданы,
+        импорт выводит их из `raw` тем же разбором, что и остальной API;
+        неразобранная строка не ошибка — исходная форма важнее вычислений.
+      required: [id, raw, calendar, precision, qualifier]
+      properties:
+        id:
+          type: string
+          format: uuid
+        raw:
+          type: string
+          minLength: 1
+          description: Исходная строка даты; пустая недопустима.
+        calendar:
+          type: string
+          enum: [gregorian, julian, unknown]
+          default: unknown
+        precision:
+          type: string
+          enum: [day, month, year, decade, century, unknown]
+          default: unknown
+        qualifier:
+          type: string
+          enum: [exact, about, before, after, between, unknown]
+          default: unknown
+        earliest:
+          type: [string, 'null']
+          format: date
+        latest:
+          type: [string, 'null']
+          format: date
+        comment:
+          type: string
+    ImportResult:
+      type: object
+      description: |
+        Результат `POST /trees/import`: созданное дерево и число перенесённых
+        сущностей. Имена, партнёры, участники и выражения дат в статистику не
+        входят.
+      required: [tree, imported]
+      properties:
+        tree:
+          type: object
+          description: Новое дерево текущего пользователя.
+          required: [id, name, ownerUserId, visibility]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            ownerUserId:
+              type: string
+              format: uuid
+            visibility:
+              type: string
+              enum: [private, public]
+        imported:
+          type: object
+          required: [persons, unions, links, events]
+          properties:
+            persons:
+              type: integer
+              minimum: 0
+            unions:
+              type: integer
+              minimum: 0
+            links:
+              type: integer
+              minimum: 0
+            events:
+              type: integer
+              minimum: 0
+    # --- Схемы следующих этапов: пути для них в 0.6.0 ещё не реализованы ---
     Problem:
       type: object
       description: |
-        Целевой формат ошибок RFC 9457 Problem Details. В M1–M2 не используется:
-        переход на него — отдельная задача, до неё действует ErrorResponse.
+        Целевой формат ошибок RFC 9457 Problem Details. В M1–M2 и 0.6.0 не
+        используется: переход на него — отдельная задача, до неё действует
+        ErrorResponse.
       properties:
         type:
           type: string

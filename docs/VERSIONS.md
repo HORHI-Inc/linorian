@@ -21,7 +21,7 @@
 | Техническое задание | v0.3 | [ТЗ (Markdown)](architecture/GKMS%20LINORIAN_ТЗ_v0.3.md) · `GKMS LINORIAN_ТЗ_v0.3.docx` в корне — версия для владельца · [архив v0.1 и v0.2](architecture/archive/) |
 | Спецификация требований (SRS) | v0.3 | [docs/requirements/SRS.md](requirements/SRS.md) |
 | Архитектура | v0.3 | [docs/architecture/](architecture/) |
-| API-контракт | 0.5.0 | [docs/api/openapi.yaml](api/openapi.yaml) |
+| API-контракт | 0.6.0 | [docs/api/openapi.yaml](api/openapi.yaml) |
 | Бренд и продукт | v0.3 | [docs/product/](product/) |
 | Стабильные решения владельца | v0.3 | [SPEC.md](../SPEC.md) |
 | Требования ТЗ v0.1 (архивная трассировка) | v0.1 | [docs/requirements/tz-v0.1.md](requirements/tz-v0.1.md) |
