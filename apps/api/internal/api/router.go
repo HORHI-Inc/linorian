@@ -4,8 +4,9 @@
 // Роутер — единственное место, где доменные модули встречаются друг с другом:
 // identity отвечает за вход и текущего пользователя, trees — за деревья и
 // участие, person/family/event — за ядро генеалогии, treeview — за поиск и
-// срез графа, платформенные пакеты — за конфигурацию, здоровье, ошибки,
-// историю изменений и аудит.
+// срез графа, archive — за резервное копирование дерева (JSON-архив),
+// export — за SVG/PDF сцену дерева, платформенные пакеты — за конфигурацию,
+// здоровье, ошибки, историю изменений и аудит.
 // Сами модули о маршрутах друг друга не знают, поэтому сборка живёт здесь.
 //
 // Публичные маршруты — только те, где сессии ещё нет или она не нужна:
@@ -32,7 +33,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/HORHI-Inc/linorian/apps/api/internal/archive"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/event"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/export"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/family"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/identity"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/invitations"
@@ -105,6 +108,14 @@ func NewRouter(deps Deps) (http.Handler, error) {
 	eventService := event.NewService(deps.Pool, treeService, history)
 	treeviewService := treeview.NewService(deps.Pool, treeService)
 
+	// Резервное копирование и экспорт сцены собираются по тем же правилам, что
+	// и остальные доменные сервисы: при nil-пуле конструкторы только сохраняют
+	// зависимости, а в хранилище ходят обработчики под сессией. Архив проверяет
+	// участие сам (archive.RoleLookup), экспорт сцены дополнительно берёт граф
+	// из treeview, поэтому оба получают уже собранный treeService.
+	archiveService := archive.NewService(deps.Pool, treeService)
+	exportService := export.NewService(treeviewService, treeService)
+
 	// nil-пул передаётся healthz как отсутствие зависимости, а не как
 	// типизированный nil внутри интерфейса: иначе healthz принял бы его за
 	// живой пул и упал на Ping.
@@ -114,7 +125,8 @@ func NewRouter(deps Deps) (http.Handler, error) {
 	}
 
 	return newRouter(deps.Cfg, logger, deps.Version, pinger, identityService, treeService,
-		invitationService, personService, familyService, eventService, treeviewService, history), nil
+		invitationService, personService, familyService, eventService, treeviewService,
+		archiveService, exportService, history), nil
 }
 
 // treeAccess — сервис деревьев для сборки: маршруты деревьев и доменных
@@ -146,6 +158,8 @@ func newRouter(
 	familyService family.ServiceAPI,
 	eventService event.ServiceAPI,
 	treeviewService treeview.ServiceAPI,
+	archiveService archive.ServiceAPI,
+	exportService export.ServiceAPI,
 	history revisionLister,
 ) http.Handler {
 	getUser := func(ctx context.Context, token string) (identity.User, error) {
@@ -177,6 +191,13 @@ func newRouter(
 	family.NewHandler(familyService).Register(protected, APIPrefix)
 	event.NewHandler(eventService).Register(protected, APIPrefix)
 	treeview.NewHandler(treeviewService).Register(protected, APIPrefix)
+	// Экспорт дерева — два модуля на одном префиксе: archive отдаёт JSON-архив
+	// по /trees/{treeId}/export, export — SVG и PDF по /export.svg и /export.pdf.
+	// Шаблоны не конфликтуют: суффикс формата — литеральный сегмент.
+	archiveHandler := archive.NewHandler(archiveService)
+	archiveHandler.Logger = logger
+	archiveHandler.Register(protected, APIPrefix)
+	export.NewHandler(exportService).Register(protected, APIPrefix)
 	(&revisionsHandler{trees: treeService, history: history, logger: logger}).Register(protected, APIPrefix)
 	mux.Handle(APIPrefix+"/", authMiddleware(protected, getUser))
 

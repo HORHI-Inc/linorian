@@ -12,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/HORHI-Inc/linorian/apps/api/internal/archive"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/event"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/export"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/family"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/identity"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/invitations"
@@ -296,6 +298,41 @@ func (f *fakeTreeview) Graph(ctx context.Context, userID, treeID, centerID uuid.
 	return treeview.Graph{}, nil
 }
 
+// fakeArchive реализует archive.ServiceAPI. По умолчанию отдаёт пустой архив и
+// нулевую статистику: этого достаточно, чтобы проверить монтирование маршрутов
+// экспорта и импорта дерева.
+type fakeArchive struct {
+	exportFn func(ctx context.Context, userID, treeID uuid.UUID) (archive.Archive, error)
+	importFn func(ctx context.Context, userID uuid.UUID, a archive.Archive) (trees.Tree, archive.ImportStats, error)
+}
+
+func (f *fakeArchive) Export(ctx context.Context, userID, treeID uuid.UUID) (archive.Archive, error) {
+	if f.exportFn != nil {
+		return f.exportFn(ctx, userID, treeID)
+	}
+	return archive.Archive{SchemaVersion: archive.FormatVersion}, nil
+}
+
+func (f *fakeArchive) Import(ctx context.Context, userID uuid.UUID, a archive.Archive) (trees.Tree, archive.ImportStats, error) {
+	if f.importFn != nil {
+		return f.importFn(ctx, userID, a)
+	}
+	return trees.Tree{}, archive.ImportStats{}, nil
+}
+
+// fakeExport реализует export.ServiceAPI. Пустая сцена — валидный документ для
+// рендереров, поэтому фейк позволяет проверить оба маршрута SVG и PDF.
+type fakeExport struct {
+	buildFn func(ctx context.Context, userID, treeID, centerID uuid.UUID, up, down int) (export.Scene, error)
+}
+
+func (f *fakeExport) Build(ctx context.Context, userID, treeID, centerID uuid.UUID, up, down int) (export.Scene, error) {
+	if f.buildFn != nil {
+		return f.buildFn(ctx, userID, treeID, centerID, up, down)
+	}
+	return export.EmptyScene(), nil
+}
+
 // fakeInvitations реализует invitations.ServiceAPI; для маршрутизации
 // достаточно того, что методы существуют.
 type fakeInvitations struct{}
@@ -338,6 +375,8 @@ type testServices struct {
 	family      family.ServiceAPI
 	events      event.ServiceAPI
 	treeview    treeview.ServiceAPI
+	archive     archive.ServiceAPI
+	export      export.ServiceAPI
 	history     revisionLister
 }
 
@@ -360,11 +399,17 @@ func newTestRouter(s testServices) http.Handler {
 	if s.treeview == nil {
 		s.treeview = &fakeTreeview{}
 	}
+	if s.archive == nil {
+		s.archive = &fakeArchive{}
+	}
+	if s.export == nil {
+		s.export = &fakeExport{}
+	}
 	if s.history == nil {
 		s.history = &fakeRevisions{}
 	}
 	return newRouter(testConfig(), quietLogger(), "test-version", nil, s.auth, s.trees,
-		s.invitations, s.persons, s.family, s.events, s.treeview, s.history)
+		s.invitations, s.persons, s.family, s.events, s.treeview, s.archive, s.export, s.history)
 }
 
 func perform(handler http.Handler, req *http.Request) *httptest.ResponseRecorder {
@@ -427,7 +472,8 @@ func TestHealthzDegraded(t *testing.T) {
 	handler := newRouter(
 		testConfig(), quietLogger(), "test-version",
 		pingerFunc(func(context.Context) error { return errors.New("нет соединения") }),
-		&fakeAuth{}, &fakeTrees{}, &fakeInvitations{}, &fakePersons{}, &fakeFamily{}, &fakeEvents{}, &fakeTreeview{}, &fakeRevisions{},
+		&fakeAuth{}, &fakeTrees{}, &fakeInvitations{}, &fakePersons{}, &fakeFamily{}, &fakeEvents{},
+		&fakeTreeview{}, &fakeArchive{}, &fakeExport{}, &fakeRevisions{},
 	)
 
 	rec := perform(handler, httptest.NewRequest(http.MethodGet, "/healthz", nil))
@@ -504,6 +550,11 @@ func TestProtectedRoutesRequireSession(t *testing.T) {
 		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/search?q=иван"},
 		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/graph?centerPersonId=" + personID.String()},
 		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/revisions?entityType=person&entityId=" + personID.String()},
+		// Резервное копирование и экспорт сцены дерева.
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/export"},
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/export.svg?centerPersonId=" + personID.String()},
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/export.pdf?centerPersonId=" + personID.String()},
+		{http.MethodPost, "/api/v1/trees/import"},
 		{http.MethodGet, "/api/v1/users/me"},
 		{http.MethodGet, "/api/v1/unknown"},
 	}
@@ -771,7 +822,8 @@ func TestLoginCookieFlags(t *testing.T) {
 			t.Parallel()
 
 			handler := newRouter(&config.Config{Env: tt.env}, quietLogger(), "test-version", nil, newAuth(),
-				&fakeTrees{}, &fakeInvitations{}, &fakePersons{}, &fakeFamily{}, &fakeEvents{}, &fakeTreeview{}, &fakeRevisions{})
+				&fakeTrees{}, &fakeInvitations{}, &fakePersons{}, &fakeFamily{}, &fakeEvents{},
+				&fakeTreeview{}, &fakeArchive{}, &fakeExport{}, &fakeRevisions{})
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login",
 				strings.NewReader(`{"email":"ivan@example.com","password":"correct horse battery staple"}`))
 			req.Header.Set("Content-Type", "application/json")
@@ -905,6 +957,148 @@ func TestM2RoutesMounted(t *testing.T) {
 			}
 			if rec.Code != http.StatusOK {
 				t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusOK, rec.Body)
+			}
+		})
+	}
+}
+
+// TestArchiveExportRoutesMounted проверяет маршруты резервного копирования и
+// экспорта сцены: с действующей сессией запрос доходит до доменного handler, а
+// не до 404, и сервисы получают пользователя из сессии и дерево из пути. Без
+// сессии те же маршруты дают 401 в TestProtectedRoutesRequireSession.
+func TestArchiveExportRoutesMounted(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.New()
+	treeID := uuid.New()
+	centerID := uuid.New()
+
+	var (
+		gotArchiveUser, gotArchiveTree uuid.UUID
+		gotImportUser                  uuid.UUID
+		gotExportUser, gotExportTree   uuid.UUID
+		gotExportCenter                uuid.UUID
+		gotUp, gotDown                 int
+	)
+
+	auth := &fakeAuth{userByTokenFn: func(context.Context, string) (identity.User, error) {
+		return identity.User{ID: userID}, nil
+	}}
+	handler := newTestRouter(testServices{
+		auth: auth,
+		archive: &fakeArchive{
+			exportFn: func(_ context.Context, user, tree uuid.UUID) (archive.Archive, error) {
+				gotArchiveUser, gotArchiveTree = user, tree
+				return archive.Archive{SchemaVersion: archive.FormatVersion}, nil
+			},
+			importFn: func(_ context.Context, user uuid.UUID, _ archive.Archive) (trees.Tree, archive.ImportStats, error) {
+				gotImportUser = user
+				return trees.Tree{
+						ID:          uuid.New(),
+						Name:        "Романовы (копия)",
+						OwnerUserID: user,
+						Visibility:  "private",
+					},
+					archive.ImportStats{Persons: 3}, nil
+			},
+		},
+		export: &fakeExport{
+			buildFn: func(_ context.Context, user, tree, center uuid.UUID, up, down int) (export.Scene, error) {
+				gotExportUser, gotExportTree, gotExportCenter = user, tree, center
+				gotUp, gotDown = up, down
+				return export.EmptyScene(), nil
+			},
+		},
+	})
+
+	withSession := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "session-token-value"})
+		return perform(handler, req)
+	}
+
+	t.Run("экспорт архива", func(t *testing.T) {
+		rec := withSession(http.MethodGet, "/api/v1/trees/"+treeID.String()+"/export", "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusOK, rec.Body)
+		}
+		if got := rec.Header().Get("Content-Disposition"); !strings.Contains(got, "linorian-tree-"+treeID.String()+".json") {
+			t.Errorf("Content-Disposition: получили %q, хотим вложение с id дерева", got)
+		}
+		if gotArchiveUser != userID || gotArchiveTree != treeID {
+			t.Errorf("Export: получили user=%v tree=%v, хотим user=%v tree=%v",
+				gotArchiveUser, gotArchiveTree, userID, treeID)
+		}
+	})
+
+	t.Run("импорт архива", func(t *testing.T) {
+		rec := withSession(http.MethodPost, "/api/v1/trees/import", `{"schemaVersion":1}`)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusCreated, rec.Body)
+		}
+		if gotImportUser != userID {
+			t.Errorf("Import: получили user=%v, хотим %v", gotImportUser, userID)
+		}
+		var body struct {
+			Tree struct {
+				Name string `json:"name"`
+			} `json:"tree"`
+			Imported archive.ImportStats `json:"imported"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("ответ не JSON: %v; тело: %q", err, rec.Body.String())
+		}
+		if body.Tree.Name != "Романовы (копия)" || body.Imported.Persons != 3 {
+			t.Errorf("ответ импорта: %+v", body)
+		}
+	})
+
+	exportTests := []struct {
+		name     string
+		path     string
+		up, down int
+		mime     string
+		contains string
+		prefix   string
+	}{
+		{
+			name:     "SVG",
+			path:     "/api/v1/trees/" + treeID.String() + "/export.svg?centerPersonId=" + centerID.String() + "&ancestorDepth=1&descendantDepth=3",
+			up:       1,
+			down:     3,
+			mime:     "image/svg+xml",
+			contains: "<svg",
+		},
+		{
+			name:   "PDF",
+			path:   "/api/v1/trees/" + treeID.String() + "/export.pdf?centerPersonId=" + centerID.String(),
+			up:     2,
+			down:   2,
+			mime:   "application/pdf",
+			prefix: "%PDF",
+		},
+	}
+	for _, tt := range exportTests {
+		t.Run("экспорт сцены "+tt.name, func(t *testing.T) {
+			rec := withSession(http.MethodGet, tt.path, "")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusOK, rec.Body)
+			}
+			if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, tt.mime) {
+				t.Errorf("Content-Type: получили %q, хотим %q", got, tt.mime)
+			}
+			if tt.prefix != "" && !strings.HasPrefix(rec.Body.String(), tt.prefix) {
+				t.Errorf("тело не начинается с %q: %.16q", tt.prefix, rec.Body.String())
+			}
+			if tt.contains != "" && !strings.Contains(rec.Body.String(), tt.contains) {
+				t.Errorf("тело не содержит %q", tt.contains)
+			}
+			if gotExportUser != userID || gotExportTree != treeID || gotExportCenter != centerID {
+				t.Errorf("Build: получили user=%v tree=%v center=%v, хотим user=%v tree=%v center=%v",
+					gotExportUser, gotExportTree, gotExportCenter, userID, treeID, centerID)
+			}
+			if gotUp != tt.up || gotDown != tt.down {
+				t.Errorf("глубины: получили %d/%d, хотим %d/%d", gotUp, gotDown, tt.up, tt.down)
 			}
 		})
 	}
