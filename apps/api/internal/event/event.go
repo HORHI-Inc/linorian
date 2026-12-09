@@ -299,6 +299,63 @@ LIMIT $3 OFFSET $4`, treeID, kind, limit, offset)
 	return list, nil
 }
 
+// ListForPerson возвращает события, в которых участвует персона, свежие
+// первыми. Дерево определяется по самой персоне; посторонний неотличим от
+// несуществующей персоны — ErrNotFound. Чтение разрешено участнику дерева.
+func (s *Service) ListForPerson(ctx context.Context, userID, personID uuid.UUID, limit, offset int) ([]Event, error) {
+	if err := validateID("пользователя", userID); err != nil {
+		return nil, err
+	}
+	if err := validateID("персоны", personID); err != nil {
+		return nil, err
+	}
+	if err := s.ready(false); err != nil {
+		return nil, err
+	}
+
+	var treeID uuid.UUID
+	err := s.pool.QueryRow(ctx,
+		`SELECT tree_id FROM person WHERE id = $1 AND deleted_at IS NULL`, personID).Scan(&treeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("event: дерево персоны: %w", err)
+	}
+
+	role, err := s.role(ctx, userID, treeID)
+	if err != nil {
+		return nil, err
+	}
+	if !authz.Can(role, authz.ActionEventRead) {
+		return nil, ErrForbidden
+	}
+
+	limit, offset = normalizePage(limit, offset)
+	rows, err := s.pool.Query(ctx, eventSelect+`
+WHERE e.tree_id = $1 AND e.deleted_at IS NULL
+  AND EXISTS (SELECT 1 FROM event_participant p WHERE p.event_id = e.id AND p.person_id = $2)
+ORDER BY e.created_at DESC, e.id
+LIMIT $3 OFFSET $4`, treeID, personID, limit, offset)
+	if err != nil {
+		return nil, fmt.Errorf("event: события персоны: %w", err)
+	}
+	defer rows.Close()
+
+	list := make([]Event, 0)
+	for rows.Next() {
+		event, err := scanEvent(rows)
+		if err != nil {
+			return nil, fmt.Errorf("event: прочитать событие: %w", err)
+		}
+		list = append(list, event)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("event: события персоны: %w", err)
+	}
+	return list, nil
+}
+
 // Update заменяет данные события: тип, дату, место и описание. Дата всегда
 // пишется новой строкой date_expression, version увеличивается на единицу;
 // участники меняются отдельными методами. Требуется право event.update.

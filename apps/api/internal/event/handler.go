@@ -54,6 +54,7 @@ func (h *Handler) Register(mux *http.ServeMux, prefix string) {
 	mux.HandleFunc("DELETE "+base+"/events/{eventId}", h.Delete)
 	mux.HandleFunc("POST "+base+"/events/{eventId}/participants", h.AddParticipant)
 	mux.HandleFunc("DELETE "+base+"/events/{eventId}/participants", h.RemoveParticipant)
+	mux.HandleFunc("GET "+base+"/persons/{personId}/events", h.ListForPerson)
 }
 
 // eventJSON — представление события в ответах API.
@@ -146,6 +147,51 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	kind := strings.TrimSpace(r.URL.Query().Get("kind"))
 
 	list, err := h.Service.List(r.Context(), userID, treeID, kind, limit, offset)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	body := eventListJSON{Events: make([]eventJSON, 0, len(list))}
+	for _, event := range list {
+		body.Events = append(body.Events, toEventJSON(event))
+	}
+	httpx.WriteJSON(w, http.StatusOK, body)
+}
+
+// personEvents — необязательное расширение сервиса событий: выборка событий
+// конкретной персоны. Обработчик проверяет интерфейс, чтобы тестовые фейки без
+// метода продолжали работать.
+type personEvents interface {
+	ListForPerson(ctx context.Context, userID, personID uuid.UUID, limit, offset int) ([]Event, error)
+}
+
+// ListForPerson обрабатывает GET /persons/{personId}/events.
+func (h *Handler) ListForPerson(w http.ResponseWriter, r *http.Request) {
+	userID, ok := authUser(w, r)
+	if !ok {
+		return
+	}
+	personID, ok := pathUUID(w, r, "personId")
+	if !ok {
+		return
+	}
+	service, ok := h.Service.(personEvents)
+	if !ok {
+		httpx.WriteError(w, http.StatusNotImplemented, "internal_error", "выборка событий персоны не поддерживается")
+		return
+	}
+	limit, err := queryInt(r, "limit", DefaultLimit)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "limit должен быть неотрицательным числом")
+		return
+	}
+	offset, err := queryInt(r, "offset", 0)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "offset должен быть неотрицательным числом")
+		return
+	}
+
+	list, err := service.ListForPerson(r.Context(), userID, personID, limit, offset)
 	if err != nil {
 		writeServiceError(w, err)
 		return
