@@ -1,4 +1,4 @@
-import type { DateExpression, Person, PersonEvent } from '../api/types';
+import type { DateExpression, Person, PersonEvent, PersonName } from '../api/types';
 
 const EVENT_KIND_LABELS: Record<string, string> = {
   birth: 'Рождение',
@@ -13,6 +13,21 @@ const EVENT_KIND_LABELS: Record<string, string> = {
   award: 'Награда',
   custom: 'Событие',
 };
+
+const NAME_KIND_LABELS: Record<string, string> = {
+  birth: 'При рождении',
+  married: 'В браке',
+  alias: 'Псевдоним',
+  patronymic: 'По отчеству',
+  religious: 'Религиозное',
+  other: 'Другое',
+};
+
+const SEX_LABELS = {
+  male: 'Мужской',
+  female: 'Женский',
+  unknown: 'Неизвестно',
+} as const;
 
 const LIVING_STATUS_LABELS = {
   living: 'Живой',
@@ -46,6 +61,16 @@ export function personInitials(person: Person): string {
 /** Подпись статуса жизни. */
 export function livingStatusLabel(person: Person): string {
   return LIVING_STATUS_LABELS[person.livingStatus];
+}
+
+/** Подпись пола. */
+export function sexLabel(person: Person): string {
+  return SEX_LABELS[person.sex];
+}
+
+/** Подпись типа имени. */
+export function nameKindLabel(name: PersonName): string {
+  return name.kind === undefined ? NAME_KIND_LABELS.other : (NAME_KIND_LABELS[name.kind] ?? name.kind);
 }
 
 /** Текст даты: исходная строка, иначе интервал или границы. */

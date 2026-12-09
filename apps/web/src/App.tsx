@@ -3,7 +3,9 @@ import { RequireAuth } from './auth/RequireAuth';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PersonFormPage } from './pages/PersonFormPage';
 import { PersonPage } from './pages/PersonPage';
+import { RegisterPage } from './pages/RegisterPage';
 import { TreeCanvasPage } from './pages/TreeCanvasPage';
 import { TreePage } from './pages/TreePage';
 import { TreesPage } from './pages/TreesPage';
@@ -13,6 +15,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
       <Route
         element={
           <RequireAuth>
@@ -24,6 +27,7 @@ export function App() {
         <Route path="/trees" element={<TreesPage />} />
         <Route path="/trees/:treeId" element={<TreePage />} />
         <Route path="/trees/:treeId/tree" element={<TreeCanvasPage />} />
+        <Route path="/trees/:treeId/persons/new" element={<PersonFormPage />} />
         <Route path="/persons/:personId" element={<PersonPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
