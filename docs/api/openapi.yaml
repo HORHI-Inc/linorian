@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: LINORIAN API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Контракт HTTP API LINORIAN версии 0.6.0 — этапы M1 «Личность, деревья и
     доступ», M2 «Ядро генеалогии L1» и возможности первого релиза Phase 1.
@@ -1722,6 +1722,1263 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  # --- 0.7.0: исследовательский контур Phase 2 ---
+  /trees/{treeId}/repositories:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [repositories]
+      operationId: listRepositories
+      summary: Единицы архивного хранения дерева
+      description: |
+        Возвращает неудалённые единицы хранения дерева — архивы, фонды, описи,
+        дела, библиотеки, реестры, музеи, сайты и прочие, — свежие первыми.
+        Иерархию клиент собирает по `parentId`: отдельной нарезки по уровням
+        нет, жёсткого требования к уровню родителя схема не задаёт. Доступно
+        любой роли участия; посторонний получает 404.
+      responses:
+        '200':
+          description: Список единиц хранения в обёртке `{repositories}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepositoryList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [repositories]
+      operationId: createRepository
+      summary: Создать единицу архивного хранения
+      description: |
+        Создаёт единицу хранения в дереве. `name` обязательно (пробелы по
+        краям обрезаются), пустой `kind` означает `other`. `parentId` и
+        `placeId` необязательны, но должны принадлежать тому же дереву и не
+        быть удалёнными. Непустой `referenceCode` уникален среди неудалённых
+        единиц дерева: повтор даёт 409 `conflict`. Нужны права
+        `source.create` (`tree_admin`, `editor`, `researcher`); участник без
+        прав получает 403, посторонний — 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepositoryCreate'
+      responses:
+        '201':
+          description: Единица хранения создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Repository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /repositories/{repositoryId}:
+    parameters:
+      - $ref: '#/components/parameters/RepositoryId'
+    get:
+      tags: [repositories]
+      operationId: getRepository
+      summary: Единица архивного хранения
+      description: |
+        Возвращает неудалённую единицу хранения. Доступно любой роли участия;
+        удалённая запись и чужое дерево неотличимы от несуществующей — 404.
+      responses:
+        '200':
+          description: Единица хранения.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Repository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [repositories]
+      operationId: updateRepository
+      summary: Изменить единицу архивного хранения
+      description: |
+        Полная замена изменяемых полей: отсутствующие строки становятся пустыми,
+        `parentId` и `placeId` со значением `null` очищают родителя и место,
+        пустой `kind` становится `other`. Родитель не может совпадать с самой
+        единицей и образовать цикл — 400. Непустой `referenceCode` уникален в
+        дереве — 409 `conflict`. Нужны права `source.update` (`tree_admin`,
+        `editor`, `researcher`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepositoryCreate'
+      responses:
+        '200':
+          description: Единица хранения изменена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Repository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [repositories]
+      operationId: deleteRepository
+      summary: Удалить единицу архивного хранения
+      description: |
+        Мягко удаляет единицу хранения: из API и списков она исчезает, строка и
+        история остаются. Удаление запрещено, пока есть неудалённые дочерние
+        единицы, — 409 `conflict`. Привязанные источники сохраняются, их
+        `repositoryId` обнуляется. Нужны права `source.delete` (`tree_admin`
+        или `editor`); researcher получает 403.
+      responses:
+        '204':
+          description: Единица хранения удалена.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/sources:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [sources]
+      operationId: listSources
+      summary: Источники дерева
+      description: |
+        Возвращает неудалённые источники дерева, свежие первыми. Необязательный
+        `q` фильтрует по названию без учёта регистра (подстрока, trgm-индекс);
+        пустой `q` — все источники. Доступно любой роли участия; посторонний
+        получает 404.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Подстрока названия источника; пустая — без фильтра.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список источников в обёртке `{sources}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [sources]
+      operationId: createSource
+      summary: Создать источник
+      description: |
+        Создаёт библиографическое описание документа, книги, статьи, сайта,
+        интервью, записи или фотографии. `title` обязательно; пустой `kind`
+        означает `other`. `repositoryId` необязателен и должен принадлежать
+        тому же дереву: источник без архива — норма. Нужны права
+        `source.create` (`tree_admin`, `editor`, `researcher`); участник без
+        прав получает 403, посторонний — 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceCreate'
+      responses:
+        '201':
+          description: Источник создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /sources/{sourceId}:
+    parameters:
+      - $ref: '#/components/parameters/SourceId'
+    get:
+      tags: [sources]
+      operationId: getSource
+      summary: Источник
+      description: |
+        Возвращает неудалённый источник. Доступно любой роли участия;
+        удалённый источник и чужое дерево неотличимы от несуществующего — 404.
+      responses:
+        '200':
+          description: Источник.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [sources]
+      operationId: updateSource
+      summary: Изменить источник
+      description: |
+        Полная замена изменяемых полей: отсутствующие строки становятся пустыми,
+        `repositoryId` и `year` со значением `null` очищают архив и год, пустой
+        `kind` становится `other`. Нужны права `source.update` (`tree_admin`,
+        `editor`, `researcher`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceCreate'
+      responses:
+        '200':
+          description: Источник изменён.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [sources]
+      operationId: deleteSource
+      summary: Удалить источник
+      description: |
+        Мягко удаляет источник и все его неудалённые цитаты; строка и история
+        сохраняются. Нужны права `source.delete` (`tree_admin` или `editor`);
+        researcher получает 403.
+      responses:
+        '204':
+          description: Источник удалён.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /sources/{sourceId}/citations:
+    parameters:
+      - $ref: '#/components/parameters/SourceId'
+    get:
+      tags: [citations]
+      operationId: listCitations
+      summary: Цитаты источника
+      description: |
+        Возвращает неудалённые цитаты источника в порядке создания. Доступно
+        любой роли участия; посторонний получает 404.
+      responses:
+        '200':
+          description: Список цитат в обёртке `{citations}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [citations]
+      operationId: createCitation
+      summary: Добавить цитату
+      description: |
+        Добавляет точную ссылку внутри источника: страницу, лист, прямую цитату,
+        интерпретацию исследователя и `fragment` с координатами фрагмента на
+        скане. `fragment` — любой валидный JSON или `null`; битый JSON даёт 400.
+        Нужны права `source.create` (`tree_admin`, `editor`, `researcher`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CitationCreate'
+      responses:
+        '201':
+          description: Цитата создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Citation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /citations/{citationId}:
+    parameters:
+      - $ref: '#/components/parameters/CitationId'
+    get:
+      tags: [citations]
+      operationId: getCitation
+      summary: Цитата
+      description: |
+        Возвращает неудалённую цитату. Доступно любой роли участия; удалённая
+        цитата и чужое дерево неотличимы от несуществующей — 404.
+      responses:
+        '200':
+          description: Цитата.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Citation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [citations]
+      operationId: updateCitation
+      summary: Изменить цитату
+      description: |
+        Полная замена изменяемых полей цитаты; источник после создания не
+        меняется. Нужны права `source.update` (`tree_admin`, `editor`,
+        `researcher`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CitationCreate'
+      responses:
+        '200':
+          description: Цитата изменена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Citation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [citations]
+      operationId: deleteCitation
+      summary: Удалить цитату
+      description: |
+        Мягко удаляет цитату; строка и история сохраняются. Связи
+        `assertion_evidence` с этой цитатой перестают быть видимыми. Нужны
+        права `source.delete` (`tree_admin` или `editor`); researcher получает
+        403.
+      responses:
+        '204':
+          description: Цитата удалена.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/assertions:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [assertions]
+      operationId: listAssertions
+      summary: Утверждения дерева
+      description: |
+        Возвращает неудалённые утверждения дерева, свежие первыми. Фильтр по
+        субъекту необязателен: `subjectType` и `subjectId` задаются вместе —
+        только утверждения этого субъекта; оба пусты — все утверждения дерева;
+        задан ровно один — 400. Доступно любой роли участия; посторонний
+        получает 404.
+      parameters:
+        - name: subjectType
+          in: query
+          required: false
+          description: Тип субъекта; задаётся вместе с `subjectId`.
+          schema:
+            type: string
+            enum: [person, event, union, place]
+        - name: subjectId
+          in: query
+          required: false
+          description: Идентификатор субъекта; задаётся вместе с `subjectType`.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Список утверждений в обёртке `{assertions}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssertionList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [assertions]
+      operationId: createAssertion
+      summary: Создать утверждение
+      description: |
+        Создаёт утверждение о персоне, событии, союзе или месте. `subjectType`,
+        `subjectId`, `predicate` и `value` обязательны; `value` — JSON-объект,
+        структура зависит от предиката. Субъект обязан существовать в том же
+        дереве и не быть удалённым — иначе 400. Пустой `status` означает
+        `unverified`; статусы `confirmed`, `disputed` и `refuted` выставляет
+        только `tree_admin` или `editor`, researcher получает 403. Автором
+        записывается текущий пользователь, версия нового утверждения — 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssertionCreate'
+      responses:
+        '201':
+          description: Утверждение создано в обёртке `{assertion}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssertionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /assertions/{assertionId}:
+    parameters:
+      - $ref: '#/components/parameters/AssertionId'
+    get:
+      tags: [assertions]
+      operationId: getAssertion
+      summary: Утверждение с доказательствами
+      description: |
+        Возвращает утверждение и все его доказательства одним ответом
+        `{assertion, evidence}`; поддерживающие идут первыми, затем
+        опровергающие. Доступно любой роли участия; посторонний получает 404.
+      responses:
+        '200':
+          description: Утверждение и состав доказательств.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssertionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [assertions]
+      operationId: updateAssertion
+      summary: Изменить утверждение
+      description: |
+        Полная замена изменяемых полей: `predicate`, `value`, `displayText` и
+        `status`. Субъект после создания не меняется; пустой `displayText`
+        выводится из `value`, пустой `status` означает `unverified`.
+        `version` включает оптимистичную проверку: если задана и не совпала с
+        текущей, ответ — 409 `conflict`. Статусы `confirmed`, `disputed` и
+        `refuted` выставляет только `tree_admin` или `editor`, даже если
+        researcher правит остальные поля, — иначе 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssertionUpdate'
+      responses:
+        '200':
+          description: Утверждение изменено в обёртке `{assertion}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssertionEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [assertions]
+      operationId: deleteAssertion
+      summary: Удалить утверждение
+      description: |
+        Мягко удаляет утверждение: из API и списков оно исчезает, строка и
+        история остаются. Нужны права `assertion.delete` (`tree_admin` или
+        `editor`); researcher получает 403.
+      responses:
+        '204':
+          description: Утверждение удалено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /assertions/{assertionId}/evidence:
+    parameters:
+      - $ref: '#/components/parameters/AssertionId'
+    get:
+      tags: [assertions]
+      operationId: listAssertionEvidence
+      summary: Доказательства утверждения
+      description: |
+        Возвращает доказательства утверждения в стабильном порядке:
+        поддерживающие, затем опровергающие. Доступно любой роли участия;
+        посторонний получает 404.
+      responses:
+        '200':
+          description: Список доказательств в обёртке `{evidence}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [assertions]
+      operationId: addAssertionEvidence
+      summary: Привязать цитату к утверждению
+      description: |
+        Привязывает цитату к утверждению с направлением `supports` или
+        `refutes`. Цитата обязана принадлежать тому же дереву и не быть
+        удалённой — иначе 400. Повторная пара «утверждение, цитата,
+        направление» — 409 `conflict`; та же цитата в другом направлении
+        допустима. Нужны права `assertion.update` (`tree_admin`, `editor`,
+        `researcher`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceCreate'
+      responses:
+        '201':
+          description: Доказательство добавлено в обёртке `{evidence}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /assertions/{assertionId}/evidence/{citationId}:
+    parameters:
+      - $ref: '#/components/parameters/AssertionId'
+      - $ref: '#/components/parameters/CitationId'
+    delete:
+      tags: [assertions]
+      operationId: removeAssertionEvidence
+      summary: Отвязать цитату от утверждения
+      description: |
+        Удаляет связь утверждения с цитатой в заданном направлении. Направление
+        обязательно; неизвестное или отсутствующее — 400. Нет такой связи —
+        404. Нужны права `assertion.update` (`tree_admin`, `editor`,
+        `researcher`).
+      parameters:
+        - name: direction
+          in: query
+          required: true
+          description: Направление доказательства.
+          schema:
+            type: string
+            enum: [supports, refutes]
+      responses:
+        '204':
+          description: Связь удалена.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/media:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [media]
+      operationId: listMedia
+      summary: Медиаобъекты дерева
+      description: |
+        Возвращает неудалённые медиаобъекты дерева, свежие первыми.
+        Необязательный `kind` фильтрует по типу; неизвестный тип даёт 400.
+        Доступно любой роли участия; посторонний получает 404.
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          description: Тип медиа; пустой — все типы.
+          schema:
+            type: string
+            enum: [document, photo, audio, video, other]
+      responses:
+        '200':
+          description: Список объектов в обёртке `{media}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [media]
+      operationId: uploadMedia
+      summary: Загрузить медиафайл
+      description: |
+        Принимает `multipart/form-data` с обязательным полем `file` и
+        необязательными `kind`, `caption`, `sourceId`. MIME определяется по
+        содержимому файла, а не по расширению: разрешены `image/*`,
+        `application/pdf`, `audio/*` и `video/*`, остальное — 400. Пустой файл
+        — 400; файл больше 50 МБ — 413 `request_too_large`. SHA-256 считается
+        по потоку; в дереве уникальна пара (`treeId`, `sha256`): повторная
+        загрузка того же файла возвращает существующий объект с 200 вместо
+        201 и не создаёт второй оригинал. `sourceId` необязателен и должен
+        принадлежать тому же дереву. Нужны права `media.create` (`tree_admin`,
+        `editor`, `researcher`); участник без прав получает 403, посторонний —
+        404.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MediaUpload'
+      responses:
+        '201':
+          description: Объект создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaObject'
+        '200':
+          description: Такой файл уже есть в дереве; возвращён существующий объект.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaObject'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /media/{mediaId}:
+    parameters:
+      - $ref: '#/components/parameters/MediaId'
+    get:
+      tags: [media]
+      operationId: getMedia
+      summary: Медиаобъект
+      description: |
+        Возвращает описание медиаобъекта без пути в хранилище. Доступно любой
+        роли участия; удалённый объект и чужое дерево неотличимы от
+        несуществующего — 404.
+      responses:
+        '200':
+          description: Медиаобъект.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaObject'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [media]
+      operationId: deleteMedia
+      summary: Удалить медиаобъект
+      description: |
+        Мягко удаляет объект: из API и списков он исчезает, строка и история
+        остаются. Файл в хранилище не удаляется сразу — его убирает отдельная
+        задача обслуживания. Нужны права `media.delete` (`tree_admin` или
+        `editor`); researcher получает 403.
+      responses:
+        '204':
+          description: Медиаобъект удалён.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /media/{mediaId}/content:
+    parameters:
+      - $ref: '#/components/parameters/MediaId'
+    get:
+      tags: [media]
+      operationId: getMediaContent
+      summary: Оригинал медиафайла
+      description: |
+        Отдаёт оригинал файла с `Content-Type` по сохранённому MIME,
+        `Content-Disposition: inline` и `ETag` по SHA-256. Ответ помечен
+        `Cache-Control: private`; `If-None-Match` с совпадающим ETag даёт 304.
+        Доступно любой роли участия; посторонний получает 404.
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: ETag ранее полученного оригинала для условного запроса.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Оригинал файла.
+          headers:
+            Content-Type:
+              description: Сохранённый MIME файла или `application/octet-stream`.
+              schema:
+                type: string
+            Content-Disposition:
+              description: '`inline`; имя файла добавляется, если оно известно.'
+              schema:
+                type: string
+            ETag:
+              description: '`"<sha256>"`.'
+              schema:
+                type: string
+            Cache-Control:
+              description: '`private`.'
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: '`nosniff`.'
+              schema:
+                type: string
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: Оригинал не изменился; тело не передаётся.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /media/{mediaId}/links:
+    parameters:
+      - $ref: '#/components/parameters/MediaId'
+    post:
+      tags: [media]
+      operationId: linkMedia
+      summary: Привязать медиа к сущности
+      description: |
+        Привязывает объект к персоне, событию, союзу, источнику, цитате или
+        месту. Цель обязана принадлежать дереву объекта и не быть удалённой.
+        Роль по умолчанию — `other`, `position` задаёт порядок вывода и не
+        может быть отрицательной. Повторная привязка той же цели с той же
+        ролью — 409 `conflict`. Нужны права `media.update` (`tree_admin`,
+        `editor`, `researcher`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaLinkCreate'
+      responses:
+        '201':
+          description: Привязка создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [media]
+      operationId: unlinkMedia
+      summary: Отвязать медиа от сущности
+      description: |
+        Удаляет привязку к цели. Параметры цели передаются в query:
+        `targetType` и `targetId` обязательны, `role` необязателен (по
+        умолчанию `other`). Отсутствующая привязка — 404. Нужны права
+        `media.update` (`tree_admin`, `editor`, `researcher`).
+      parameters:
+        - name: targetType
+          in: query
+          required: true
+          description: Тип цели привязки.
+          schema:
+            type: string
+            enum: [person, event, union, source, citation, place]
+        - name: targetId
+          in: query
+          required: true
+          description: Идентификатор цели привязки.
+          schema:
+            type: string
+            format: uuid
+        - name: role
+          in: query
+          required: false
+          description: Роль привязки; пусто — `other`.
+          schema:
+            type: string
+            enum: [portrait, document, illustration, other]
+      responses:
+        '204':
+          description: Привязка удалена.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/places:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [places]
+      operationId: listPlaces
+      summary: Места дерева
+      description: |
+        Возвращает неудалённые места дерева, свежие первыми. Необязательный `q`
+        ищет подстроку в названиях и транслитерациях без учёта регистра;
+        пустой `q` — все места. Иерархию клиент собирает по `parentId`.
+        Доступно любой роли участия; посторонний получает 404.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Подстрока названия или транслитерации; пустая — без фильтра.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список мест в обёртке `{places}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [places]
+      operationId: createPlace
+      summary: Создать место
+      description: |
+        Создаёт место с постоянным идентификатором; название хранится отдельно
+        в `place_name`. Пустой `kind` означает `other`. Широта и долгота
+        задаются вместе либо не задаются обе; широта — −90…90, долгота —
+        −180…180, `coordSource` — `manual`, `wikidata`, `osm` или `other`.
+        `parentId` необязателен и должен принадлежать тому же дереву, цикл
+        запрещён. Нужны права `place.create` (`tree_admin`, `editor`,
+        `researcher`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceCreate'
+      responses:
+        '201':
+          description: Место создано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Place'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /places/{placeId}:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    get:
+      tags: [places]
+      operationId: getPlace
+      summary: Место с названиями
+      description: |
+        Возвращает место и все его исторические и языковые названия
+        (предпочтительное первым, затем по порядку создания). Доступно любой
+        роли участия; удалённое место и чужое дерево неотличимы от
+        несуществующего — 404.
+      responses:
+        '200':
+          description: Место с названиями.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [places]
+      operationId: updatePlace
+      summary: Изменить место
+      description: |
+        Полная замена изменяемых полей: отсутствующие `kind` и `coordSource`
+        получают значения по умолчанию, `parentId` и координаты со значением
+        `null` очищаются. `version` включает оптимистичную проверку: если
+        задана и не совпала с текущей, ответ — 409 `conflict`. Нужны права
+        `place.update` (`tree_admin`, `editor`, `researcher`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceCreate'
+      responses:
+        '200':
+          description: Место изменено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Place'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [places]
+      operationId: deletePlace
+      summary: Удалить место
+      description: |
+        Мягко удаляет место; строка и история остаются. Удаление запрещено,
+        пока есть неудалённые дочерние места, — 409 `conflict`. Нужны права
+        `place.delete` (`tree_admin` или `editor`); researcher получает 403.
+      responses:
+        '204':
+          description: Место удалено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /places/{placeId}/names:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    get:
+      tags: [places]
+      operationId: listPlaceNames
+      summary: Названия места
+      description: |
+        Возвращает названия места: предпочтительное первым, затем по порядку
+        создания. Доступно любой роли участия; посторонний получает 404.
+      responses:
+        '200':
+          description: Список названий в обёртке `{names}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceNameList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [places]
+      operationId: addPlaceName
+      summary: Добавить название места
+      description: |
+        Добавляет историческое или языковое название. `name` обязательно;
+        `periodStart` и `periodEnd` необязательны, начало не может быть позже
+        конца. Флаг `preferred` снимает признак предпочтительного с остальных
+        названий места: предпочтительное название не более одного. Нужны права
+        `place.update` (`tree_admin`, `editor`, `researcher`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceNameCreate'
+      responses:
+        '201':
+          description: Название добавлено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceName'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /place-names/{placeNameId}:
+    parameters:
+      - $ref: '#/components/parameters/PlaceNameId'
+    patch:
+      tags: [places]
+      operationId: updatePlaceName
+      summary: Изменить название места
+      description: |
+        Полная замена данных названия. `name` обязательно; `preferred` снимает
+        признак с остальных названий места. Нужны права `place.update`
+        (`tree_admin`, `editor`, `researcher`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceNameCreate'
+      responses:
+        '200':
+          description: Название изменено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceName'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [places]
+      operationId: deletePlaceName
+      summary: Удалить название места
+      description: |
+        Удаляет название физически; история удаления остаётся в журнале. Если
+        удалено предпочтительное название, у места может не остаться
+        предпочтительного — это допустимо. Нужны права `place.update`
+        (`tree_admin`, `editor`, `researcher`).
+      responses:
+        '204':
+          description: Название удалено.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /trees/{treeId}/map:
+    parameters:
+      - $ref: '#/components/parameters/TreeId'
+    get:
+      tags: [map]
+      operationId: getTreeMap
+      summary: Точки карты дерева
+      description: |
+        Возвращает неудалённые места дерева, у которых заданы широта и долгота.
+        `display` — предпочтительное название, если его нет — первое по порядку
+        создания; место без названий остаётся точкой с пустой подписью.
+        Доступно любой роли участия; посторонний получает 404.
+      responses:
+        '200':
+          description: Точки карты в обёртке `{points}`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapPointList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
 components:
   securitySchemes:
     sessionCookie:
@@ -2975,6 +4232,700 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Revision'
+    # --- Схемы 0.7.0: исследовательский контур Phase 2 ---
+    Repository:
+      type: object
+      description: |
+        Единица архивного хранения: архив, фонд, опись, дело, библиотека,
+        реестр, музей, сайт или другое. Иерархия задаётся `parentId`; жёсткого
+        требования к уровню родителя нет, но сервис проверяет принадлежность
+        дереву, отсутствие цикла и уникальность непустого `referenceCode`.
+      required: [id, treeId, parentId, kind, name, referenceCode, placeId, notes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        parentId:
+          type: [string, 'null']
+          format: uuid
+          description: Вышестоящая единица хранения; null — верхний уровень.
+        kind:
+          type: string
+          enum: [archive, fond, opis, delo, library, registry, museum, website, other]
+        name:
+          type: string
+          description: Название учреждения или единицы хранения; непустое.
+        referenceCode:
+          type: string
+          description: Шифр хранения; пусто — не задан. Уникален в дереве.
+        placeId:
+          type: [string, 'null']
+          format: uuid
+          description: Место хранения; null — не указано.
+        notes:
+          type: string
+    RepositoryList:
+      type: object
+      required: [repositories]
+      properties:
+        repositories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Repository'
+    RepositoryCreate:
+      type: object
+      description: |
+        Тело создания и полной замены единицы хранения. Для PATCH отсутствующие
+        строки становятся пустыми, а `null` в `parentId` и `placeId` очищает
+        ссылки.
+      required: [name]
+      properties:
+        parentId:
+          type: [string, 'null']
+          format: uuid
+          description: Вышестоящая единица хранения; null — верхний уровень.
+        kind:
+          type: string
+          enum: [archive, fond, opis, delo, library, registry, museum, website, other]
+          default: other
+        name:
+          type: string
+          minLength: 1
+          description: Название; пробелы по краям обрезаются, пустое недопустимо.
+        referenceCode:
+          type: string
+          description: Шифр хранения; пусто — не задан.
+        placeId:
+          type: [string, 'null']
+          format: uuid
+          description: Место хранения; null — не указано.
+        notes:
+          type: string
+    Source:
+      type: object
+      description: |
+        Библиографическое описание источника. `repositoryId` необязателен:
+        источник может существовать вне архивной иерархии.
+      required: [id, treeId, repositoryId, kind, title, author, publication, year, url, archiveReference, license, accessTerms, notes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        repositoryId:
+          type: [string, 'null']
+          format: uuid
+          description: Единица хранения; null — источник вне архива.
+        kind:
+          type: string
+          enum: [document, book, article, website, interview, record, photograph, other]
+        title:
+          type: string
+        author:
+          type: string
+        publication:
+          type: string
+        year:
+          type: [integer, 'null']
+          format: int32
+          description: Год публикации или создания; null — неизвестен.
+        url:
+          type: string
+        archiveReference:
+          type: string
+          description: Архивная ссылка в текстовом виде.
+        license:
+          type: string
+        accessTerms:
+          type: string
+        notes:
+          type: string
+    SourceList:
+      type: object
+      required: [sources]
+      properties:
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+    SourceCreate:
+      type: object
+      description: |
+        Тело создания и полной замены источника. Для PATCH отсутствующие строки
+        становятся пустыми, `null` в `repositoryId` и `year` очищает архив и год.
+      required: [title]
+      properties:
+        repositoryId:
+          type: [string, 'null']
+          format: uuid
+          description: Единица хранения того же дерева; null — вне архива.
+        kind:
+          type: string
+          enum: [document, book, article, website, interview, record, photograph, other]
+          default: other
+        title:
+          type: string
+          minLength: 1
+          description: Название; пробелы по краям обрезаются.
+        author:
+          type: string
+        publication:
+          type: string
+        year:
+          type: [integer, 'null']
+          format: int32
+          description: Год публикации; null — неизвестен.
+        url:
+          type: string
+        archiveReference:
+          type: string
+        license:
+          type: string
+        accessTerms:
+          type: string
+        notes:
+          type: string
+    Citation:
+      type: object
+      description: |
+        Точная ссылка внутри источника: страница, лист, цитата, интерпретация
+        исследователя и произвольный `fragment` с координатами фрагмента на
+        скане.
+      required: [id, treeId, sourceId, page, sheet, quote, interpretation, fragment]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        sourceId:
+          type: string
+          format: uuid
+        page:
+          type: string
+        sheet:
+          type: string
+        quote:
+          type: string
+        interpretation:
+          type: string
+        fragment:
+          description: |
+            Координаты фрагмента на скане или иной JSON; null — фрагмент не
+            выделен.
+          type: [object, array, string, number, boolean, 'null']
+    CitationList:
+      type: object
+      required: [citations]
+      properties:
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+    CitationCreate:
+      type: object
+      description: |
+        Тело создания и полной замены цитаты. Все поля необязательны; `null` и
+        отсутствие `fragment` означают «фрагмент не выделен».
+      properties:
+        page:
+          type: string
+        sheet:
+          type: string
+        quote:
+          type: string
+        interpretation:
+          type: string
+        fragment:
+          description: Любой валидный JSON или null.
+          type: [object, array, string, number, boolean, 'null']
+    Assertion:
+      type: object
+      description: |
+        Утверждение о субъекте дерева: предикат, значение в JSON, готовая
+        строка показа и статус достоверности. Единой «вероятности истинности»
+        нет. `version` растёт при каждой правке и используется для
+        оптимистичной блокировки.
+      required: [id, treeId, subjectType, subjectId, predicate, value, displayText, status, authorUserId, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        subjectType:
+          type: string
+          enum: [person, event, union, place]
+        subjectId:
+          type: string
+          format: uuid
+        predicate:
+          type: string
+          enum: [name, birth, death, sex, parent, partner, event, residence, occupation, religion, education, military, property, burial, other]
+        value:
+          type: object
+          additionalProperties: true
+          description: Значение утверждения; структура зависит от предиката.
+        displayText:
+          type: string
+          description: Готовая строка для показа; пустая выводится из `value`.
+        status:
+          type: string
+          enum: [unverified, hypothesis, probable, confirmed, disputed, refuted]
+        authorUserId:
+          type: [string, 'null']
+          format: uuid
+          description: Автор утверждения; null — автор не указан.
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    AssertionEnvelope:
+      type: object
+      required: [assertion]
+      properties:
+        assertion:
+          $ref: '#/components/schemas/Assertion'
+    AssertionDetail:
+      type: object
+      required: [assertion, evidence]
+      properties:
+        assertion:
+          $ref: '#/components/schemas/Assertion'
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+    AssertionList:
+      type: object
+      required: [assertions]
+      properties:
+        assertions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assertion'
+    AssertionCreate:
+      type: object
+      description: |
+        Тело создания утверждения. `value` — JSON-объект; структура зависит от
+        предиката. Пустой `status` означает `unverified`.
+      required: [subjectType, subjectId, predicate, value]
+      properties:
+        subjectType:
+          type: string
+          enum: [person, event, union, place]
+        subjectId:
+          type: string
+          format: uuid
+        predicate:
+          type: string
+          enum: [name, birth, death, sex, parent, partner, event, residence, occupation, religion, education, military, property, burial, other]
+        value:
+          type: object
+          additionalProperties: true
+          description: Значение утверждения; верхний уровень — объект.
+        displayText:
+          type: string
+          description: Готовая строка показа; пустая выводится из `value`.
+        status:
+          type: string
+          enum: [unverified, hypothesis, probable, confirmed, disputed, refuted]
+          default: unverified
+          description: |
+            Пустой статус означает `unverified`; `confirmed`, `disputed` и
+            `refuted` выставляют только `tree_admin` и `editor`.
+    AssertionUpdate:
+      type: object
+      description: |
+        Тело правки утверждения: субъект не меняется. `version` — ожидаемая
+        текущая версия; 0 или отсутствие означают «без проверки».
+      required: [predicate, value]
+      properties:
+        predicate:
+          type: string
+          enum: [name, birth, death, sex, parent, partner, event, residence, occupation, religion, education, military, property, burial, other]
+        value:
+          type: object
+          additionalProperties: true
+        displayText:
+          type: string
+        status:
+          type: string
+          enum: [unverified, hypothesis, probable, confirmed, disputed, refuted]
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+          description: Ожидаемая версия; несовпадение — 409 `conflict`.
+    Evidence:
+      type: object
+      description: |
+        Доказательство утверждения: цитата и направление. У одного утверждения
+        могут быть и поддерживающие, и опровергающие свидетельства.
+      required: [assertionId, citationId, direction, note]
+      properties:
+        assertionId:
+          type: string
+          format: uuid
+        citationId:
+          type: string
+          format: uuid
+        direction:
+          type: string
+          enum: [supports, refutes]
+        note:
+          type: string
+          description: Что именно подтверждает или опровергает цитата.
+    EvidenceEnvelope:
+      type: object
+      required: [evidence]
+      properties:
+        evidence:
+          $ref: '#/components/schemas/Evidence'
+    EvidenceList:
+      type: object
+      required: [evidence]
+      properties:
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+    EvidenceCreate:
+      type: object
+      description: |
+        Тело привязки цитаты к утверждению. Направление обязательно: поддержка
+        и опровержение — разные факты, значения по умолчанию нет.
+      required: [citationId, direction]
+      properties:
+        citationId:
+          type: string
+          format: uuid
+        direction:
+          type: string
+          enum: [supports, refutes]
+        note:
+          type: string
+    MediaObject:
+      type: object
+      description: |
+        Медиаобъект дерева. `storageKey` наружу не отдаётся: оригинал доступен
+        через `/media/{mediaId}/content`. `width` и `height` равны 0, если
+        неприменимы или неизвестны.
+      required: [id, treeId, kind, originalName, mime, sizeBytes, sha256, width, height, caption, sourceId, uploadedBy]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [document, photo, audio, video, other]
+        originalName:
+          type: string
+          description: Отображаемое имя файла; не более 255 символов.
+        mime:
+          type: string
+          description: MIME, определённый по содержимому файла.
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 1
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 оригинала; вместе с `treeId` — ключ дедупликации.
+        width:
+          type: integer
+          minimum: 0
+        height:
+          type: integer
+          minimum: 0
+        caption:
+          type: string
+        sourceId:
+          type: [string, 'null']
+          format: uuid
+          description: Источник, к которому отнесён документ; null — не указан.
+        uploadedBy:
+          type: [string, 'null']
+          format: uuid
+          description: Кто загрузил; null — не указан.
+    MediaList:
+      type: object
+      required: [media]
+      properties:
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaObject'
+    MediaUpload:
+      type: object
+      description: |
+        Тело загрузки `multipart/form-data`. `file` обязательно; MIME
+        определяется по содержимому, а не по расширению. `sourceId` —
+        строка с UUID, необязательна.
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Файл до 50 МБ; `image/*`, `application/pdf`, `audio/*`, `video/*`.
+        kind:
+          type: string
+          enum: [document, photo, audio, video, other]
+          description: Пусто — тип выводится из MIME.
+        caption:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+          description: Источник того же дерева; отсутствие — без источника.
+    MediaLink:
+      type: object
+      description: Привязка медиаобъекта к сущности дерева.
+      required: [mediaId, targetType, targetId, role, position]
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        targetType:
+          type: string
+          enum: [person, event, union, source, citation, place]
+        targetId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [portrait, document, illustration, other]
+        position:
+          type: integer
+          minimum: 0
+          description: Порядок вывода; по умолчанию 0.
+    MediaLinkCreate:
+      type: object
+      description: |
+        Тело привязки медиа. Роль по умолчанию — `other`; повторная привязка
+        той же цели с той же ролью даёт 409.
+      required: [targetType, targetId]
+      properties:
+        targetType:
+          type: string
+          enum: [person, event, union, source, citation, place]
+        targetId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [portrait, document, illustration, other]
+          default: other
+        position:
+          type: integer
+          minimum: 0
+          default: 0
+    Place:
+      type: object
+      description: |
+        Место дерева: постоянный идентификатор, иерархия и необязательные
+        координаты с указанием источника. Названия живут отдельно в
+        `place_name`. `version` — число записей истории о месте, растёт с
+        каждым изменением и используется для оптимистичной блокировки.
+      required: [id, treeId, parentId, kind, latitude, longitude, coordSource, license, notes, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        parentId:
+          type: [string, 'null']
+          format: uuid
+          description: Родительское место; null — верхний уровень.
+        kind:
+          type: string
+          enum: [country, region, district, city, town, village, church, cemetery, estate, other]
+        latitude:
+          type: [number, 'null']
+          minimum: -90
+          maximum: 90
+          description: Широта; null — координаты не заданы.
+        longitude:
+          type: [number, 'null']
+          minimum: -180
+          maximum: 180
+          description: Долгота; null — координаты не заданы.
+        coordSource:
+          type: string
+          description: Источник координат; пусто — не указан.
+          enum: [manual, wikidata, osm, other, '']
+        license:
+          type: string
+        notes:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    PlaceDetail:
+      allOf:
+        - $ref: '#/components/schemas/Place'
+        - type: object
+          required: [names]
+          properties:
+            names:
+              type: array
+              items:
+                $ref: '#/components/schemas/PlaceName'
+    PlaceList:
+      type: object
+      required: [places]
+      properties:
+        places:
+          type: array
+          items:
+            $ref: '#/components/schemas/Place'
+    PlaceCreate:
+      type: object
+      description: |
+        Тело создания и полной замены места. Для PATCH `version` включает
+        оптимистичную проверку; для POST поле игнорируется.
+      properties:
+        parentId:
+          type: [string, 'null']
+          format: uuid
+          description: Родительское место того же дерева; null — верхний уровень.
+        kind:
+          type: string
+          enum: [country, region, district, city, town, village, church, cemetery, estate, other]
+          default: other
+        latitude:
+          type: [number, 'null']
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: [number, 'null']
+          minimum: -180
+          maximum: 180
+        coordSource:
+          type: string
+          enum: [manual, wikidata, osm, other]
+          description: Источник координат; пусто — не указан.
+        license:
+          type: string
+        notes:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+          description: Ожидаемая версия для PATCH; 0 — без проверки.
+    PlaceName:
+      type: object
+      description: |
+        Историческое или языковое название места. Предпочтительное название у
+        места не более одного; `periodStart`/`periodEnd` — годы применимости.
+      required: [id, treeId, placeId, name, language, transliteration, periodStart, periodEnd, preferred]
+      properties:
+        id:
+          type: string
+          format: uuid
+        treeId:
+          type: string
+          format: uuid
+        placeId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        language:
+          type: string
+        transliteration:
+          type: string
+        periodStart:
+          type: [integer, 'null']
+          format: int32
+          description: Начало периода; null — неизвестно.
+        periodEnd:
+          type: [integer, 'null']
+          format: int32
+          description: Конец периода; null — неизвестен.
+        preferred:
+          type: boolean
+    PlaceNameList:
+      type: object
+      required: [names]
+      properties:
+        names:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaceName'
+    PlaceNameCreate:
+      type: object
+      description: |
+        Тело создания и полной замены названия места. Название непустое; начало
+        периода не может быть позже конца.
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        language:
+          type: string
+        transliteration:
+          type: string
+        periodStart:
+          type: [integer, 'null']
+          format: int32
+        periodEnd:
+          type: [integer, 'null']
+          format: int32
+        preferred:
+          type: boolean
+          default: false
+          description: Снимает признак предпочтительного с остальных названий.
+    MapPoint:
+      type: object
+      description: |
+        Точка карты: место с координатами и подписью. `display` — лучшее
+        название места; может быть пустым, если названий нет.
+      required: [id, display, kind, latitude, longitude]
+      properties:
+        id:
+          type: string
+          format: uuid
+        display:
+          type: string
+        kind:
+          type: string
+          enum: [country, region, district, city, town, village, church, cemetery, estate, other]
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    MapPointList:
+      type: object
+      required: [points]
+      properties:
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/MapPoint'
+
     # --- Схемы 0.6.0: резервный архив дерева и импорт ---
     Archive:
       type: object
@@ -3364,127 +5315,6 @@ components:
           maximum: 1
         resultUrl:
           type: [string, 'null']
-    AssertionCreate:
-      type: object
-      required: [subjectType, subjectId, predicateCode, valueType]
-      properties:
-        subjectType:
-          type: string
-          enum: [person, event]
-        subjectId:
-          type: string
-          format: uuid
-        predicateCode:
-          type: string
-          maxLength: 100
-        valueType:
-          type: string
-          maxLength: 50
-        valueText:
-          type: [string, 'null']
-        valueJson:
-          type: [object, 'null']
-        dateExpression:
-          type: [object, 'null']
-        placeId:
-          type: [string, 'null']
-          format: uuid
-        status:
-          type: string
-          enum: [unreviewed, hypothesis, probable, supported, verified, disputed, refuted]
-          default: unreviewed
-    EvidenceCreate:
-      type: object
-      required: [citationId, evidenceRole]
-      properties:
-        citationId:
-          type: string
-          format: uuid
-        evidenceRole:
-          type: string
-          enum: [supports, contradicts, mentions, contextualizes]
-        assessment:
-          type: [string, 'null']
-        notes:
-          type: [string, 'null']
-    SourceCreate:
-      type: object
-      required: [sourceKind, title]
-      properties:
-        sourceKind:
-          type: string
-        title:
-          type: string
-          minLength: 1
-          maxLength: 500
-        creator:
-          type: [string, 'null']
-        repositoryName:
-          type: [string, 'null']
-        externalUrl:
-          type: [string, 'null']
-          format: uri
-        rightsNote:
-          type: [string, 'null']
-        metadata:
-          type: object
-          additionalProperties: true
-    CitationCreate:
-      type: object
-      properties:
-        archiveNodeId:
-          type: [string, 'null']
-          format: uuid
-        locator:
-          type: [string, 'null']
-        quotedText:
-          type: [string, 'null']
-        citationText:
-          type: [string, 'null']
-        accessedAt:
-          type: [string, 'null']
-          format: date-time
-    MediaUploadCreate:
-      type: object
-      required: [mediaKind, filename, mimeType, sizeBytes, sha256]
-      properties:
-        mediaKind:
-          type: string
-          enum: [person_photo, document_scan, audio, video, other]
-        filename:
-          type: string
-        mimeType:
-          type: string
-        sizeBytes:
-          type: integer
-          minimum: 1
-        sha256:
-          type: string
-          pattern: '^[a-fA-F0-9]{64}$'
-        privacyLevel:
-          type: string
-          enum: [private, tree_admins, tree_members]
-          default: tree_members
-        storageProvider:
-          type: string
-          default: local
-    MediaUploadSession:
-      type: object
-      required: [mediaAssetId, uploadUrl, expiresAt]
-      properties:
-        mediaAssetId:
-          type: string
-          format: uuid
-        uploadUrl:
-          type: string
-          format: uri
-        expiresAt:
-          type: string
-          format: date-time
-        requiredHeaders:
-          type: object
-          additionalProperties:
-            type: string
     InterviewCreate:
       type: object
       required: [title]
