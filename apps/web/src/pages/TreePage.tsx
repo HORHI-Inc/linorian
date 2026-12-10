@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getTree, listPersons } from '../api/client';
 import type { Person, TreeWithRole } from '../api/types';
+import { MapView } from '../components/MapView';
 import { humanErrorMessage } from '../lib/errors';
 import { ROLE_LABELS } from '../lib/labels';
 import { personDisplayName, personInitials, personLifespan } from '../lib/person';
@@ -83,6 +84,29 @@ export function TreePage() {
         </div>
       </header>
 
+      {treeId !== undefined && (
+        <nav className="research-nav" aria-label="Разделы исследования">
+          <Link className="research-nav-card" to={`/trees/${treeId}/sources`}>
+            <span className="research-nav-title">Источники</span>
+            <span className="research-nav-note">
+              Архивы, книги и записи, за которыми стоят доказательства
+            </span>
+          </Link>
+          <Link className="research-nav-card" to={`/trees/${treeId}/media`}>
+            <span className="research-nav-title">Документы</span>
+            <span className="research-nav-note">
+              Сканы, фотографии и записи с привязкой к персонам
+            </span>
+          </Link>
+          <Link className="research-nav-card" to={`/trees/${treeId}/places`}>
+            <span className="research-nav-title">Места</span>
+            <span className="research-nav-note">
+              Исторические названия, координаты и карта дерева
+            </span>
+          </Link>
+        </nav>
+      )}
+
       {treeId !== undefined && <SearchPanel treeId={treeId} />}
 
       {loading && (
@@ -142,6 +166,8 @@ export function TreePage() {
           )}
         </section>
       )}
+
+      {treeId !== undefined && <MapView treeId={treeId} />}
 
       <p className="muted footnote">
         Вид дерева на Canvas открывается кнопкой «Показать дерево». Список

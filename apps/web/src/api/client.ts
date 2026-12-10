@@ -150,7 +150,10 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json');
   }
-  if (init.body !== undefined && !headers.has('Content-Type')) {
+  // FormData отправляется как есть: браузер сам ставит Content-Type с boundary,
+  // а JSON-заголовок сломал бы разбор multipart на сервере (загрузка медиа).
+  const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
+  if (init.body !== undefined && !isFormData && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
