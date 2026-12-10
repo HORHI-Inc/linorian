@@ -4,7 +4,7 @@ LINORIAN — открытая генеалогическая платформа:
 
 Продукт называется **LINORIAN** (латиницей, всегда так). **HORHI** — авторская и технологическая экосистема, **HORHILABS** — среда разработки и инфраструктуры. Старые имена «HORHI Genealogy» и рабочее «Genealogy» выведены из употребления; в коде, документации, коммитах и конфигурации — только LINORIAN. Исключение — название доменного модуля `Genealogy Core`.
 
-Источник истины по архитектуре — [ТЗ v1.0](<docs/architecture/GKMS LINORIAN_ТЗ_v1.0.md>) (версия для владельца: `GKMS LINORIAN_ТЗ_v1.0.docx` в корне; прошлые редакции — [архив](docs/architecture/archive/)) и [обзор архитектуры](docs/architecture/overview.md); требования — [SRS](docs/requirements/SRS.md); версии документов — [docs/VERSIONS.md](docs/VERSIONS.md); решения — [ADR](docs/adr/decisions.md); границы и стабильные решения владельца — [SPEC.md](SPEC.md); состояние работ — [BOARD.md](BOARD.md). Бренд и продуктовая структура — [docs/product/](docs/product/). Этот файл их не пересказывает, а задаёт правила работы.
+Источник истины по архитектуре — [ТЗ v2.0](<docs/architecture/GKMS LINORIAN_ТЗ_v2.0.md>) (версия для владельца: `GKMS LINORIAN_ТЗ_v2.0.docx` в корне; прошлые редакции — [архив](docs/architecture/archive/)) и [обзор архитектуры](docs/architecture/overview.md); требования — [SRS](docs/requirements/SRS.md); версии документов — [docs/VERSIONS.md](docs/VERSIONS.md); решения — [ADR](docs/adr/decisions.md); границы и стабильные решения владельца — [SPEC.md](SPEC.md); состояние работ — [BOARD.md](BOARD.md). Бренд и продуктовая структура — [docs/product/](docs/product/). Этот файл их не пересказывает, а задаёт правила работы.
 
 ## Семимильные правила
 
@@ -113,7 +113,7 @@ scripts\gate.cmd                 # Windows без PowerShell 7 или при з�
 | [docs/product/brand.md](docs/product/brand.md) | бренд, имя, иерархия HORHI → LINORIAN, правила употребления |
 | [docs/product/overview.md](docs/product/overview.md) | что это за продукт, для кого, уровни L1–L3 |
 | [docs/product/modules.md](docs/product/modules.md) | модули продукта и разделы интерфейса |
-| [ТЗ v1.0](<docs/architecture/GKMS LINORIAN_ТЗ_v1.0.md>) | техническое задание: требования и целевая архитектура |
+| [ТЗ v2.0](<docs/architecture/GKMS LINORIAN_ТЗ_v2.0.md>) | техническое задание: требования и целевая архитектура |
 | [docs/VERSIONS.md](docs/VERSIONS.md) | реестр версий документов и правила синхронизации |
 | [SPEC.md](SPEC.md) | стабильные решения владельца и границы |
 | [PLAN.md](PLAN.md) | этапы, риски, ресурсы |
@@ -130,13 +130,13 @@ scripts\gate.cmd                 # Windows без PowerShell 7 или при з�
 
 | Форма | Файл | Кто правит |
 |---|---|---|
-| Рабочая (Markdown) | `docs/architecture/GKMS LINORIAN_ТЗ_v1.0.md` | агент: сюда вносятся все правки |
-| Для владельца (Word) | `GKMS LINORIAN_ТЗ_v1.0.docx` в корне | вручную не правится, собирается из Markdown |
+| Рабочая (Markdown) | `docs/architecture/GKMS LINORIAN_ТЗ_v2.0.md` | агент: сюда вносятся все правки |
+| Для владельца (Word) | `GKMS LINORIAN_ТЗ_v2.0.docx` в корне | вручную не правится, собирается из Markdown |
 
 1. Правки — только в Markdown. `.docx` — производная: собирается из Markdown перед выпуском MAJOR-версии (или по требованию владельца):
 
 ```
-python scripts/md_to_docx.py "docs/architecture/GKMS LINORIAN_ТЗ_v1.0.md" "GKMS LINORIAN_ТЗ_v1.0.docx"
+python scripts/md_to_docx.py "docs/architecture/GKMS LINORIAN_ТЗ_v2.0.md" "GKMS LINORIAN_ТЗ_v2.0.docx"
 ```
 
 2. Версия одна на обе формы и совпадает с [docs/VERSIONS.md](docs/VERSIONS.md). Рабочая Markdown-версия меняется постоянно; `.docx` пересобирается при выпуске MAJOR-версии (`vX.0`), когда накопилась критическая масса изменений, или по прямому требованию владельца. Новая MAJOR-версия: номер в шапке Markdown, в именах обоих файлов, в реестре; предыдущая редакция переносится в [docs/architecture/archive/](docs/architecture/archive/) и не редактируется.
