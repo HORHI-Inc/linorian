@@ -2,6 +2,8 @@
 //
 // Конфигурация приходит из переменных окружения (см. internal/platform/config),
 // схема БД обновляется отдельной командой migrate, а не на старте API.
+// Корень локального хранилища медиафайлов задаёт MEDIA_ROOT: каталог
+// создаётся при старте, а ошибка хранилища останавливает процесс.
 package main
 
 import (
@@ -18,6 +20,7 @@ import (
 	"github.com/HORHI-Inc/linorian/apps/api/internal/api"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/config"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/db"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/storage"
 )
 
 // version подставляется при сборке: -ldflags "-X main.version=...".
@@ -48,9 +51,19 @@ func run() error {
 	}
 	defer pool.Close()
 
+	// Хранилище медиа — локальный том по MEDIA_ROOT (по умолчанию ./media).
+	// Каталог создаётся здесь, при старте: API не должен узнавать об
+	// отсутствии хранилища на первой загрузке файла.
+	store, err := storage.FromEnv()
+	if err != nil {
+		return fmt.Errorf("api: хранилище медиа: %w", err)
+	}
+	logger.Info("api: хранилище медиа", "root", store.Root())
+
 	handler, err := api.NewRouter(api.Deps{
 		Cfg:     cfg,
 		Pool:    pool,
+		Media:   store,
 		Version: version,
 		Logger:  logger,
 	})

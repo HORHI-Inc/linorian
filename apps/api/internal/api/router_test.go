@@ -1,11 +1,13 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,16 +15,20 @@ import (
 	"time"
 
 	"github.com/HORHI-Inc/linorian/apps/api/internal/archive"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/assertion"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/event"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/export"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/family"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/identity"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/invitations"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/media"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/person"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/place"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/authz"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/config"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/httpx"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/revision"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/source"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/trees"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/treeview"
 	"github.com/google/uuid"
@@ -265,6 +271,221 @@ func (f *fakeEvents) RemoveParticipant(context.Context, uuid.UUID, uuid.UUID, uu
 	return errFakeUnexpected
 }
 
+// fakeSources реализует source.ServiceAPI. Чтения по умолчанию пустые, чтобы
+// проверять монтирование маршрутов; записи без настройки — неожиданный вызов.
+type fakeSources struct {
+	listRepositoriesFn func(ctx context.Context, userID, treeID uuid.UUID) ([]source.Repository, error)
+	listSourcesFn      func(ctx context.Context, userID, treeID uuid.UUID) ([]source.Source, error)
+	listCitationsFn    func(ctx context.Context, userID, sourceID uuid.UUID) ([]source.Citation, error)
+}
+
+func (f *fakeSources) CreateRepository(context.Context, uuid.UUID, uuid.UUID, source.RepositoryInput) (source.Repository, error) {
+	return source.Repository{}, errFakeUnexpected
+}
+
+func (f *fakeSources) GetRepository(context.Context, uuid.UUID, uuid.UUID) (source.Repository, error) {
+	return source.Repository{}, nil
+}
+
+func (f *fakeSources) ListRepositories(ctx context.Context, userID, treeID uuid.UUID) ([]source.Repository, error) {
+	if f.listRepositoriesFn != nil {
+		return f.listRepositoriesFn(ctx, userID, treeID)
+	}
+	return nil, nil
+}
+
+func (f *fakeSources) UpdateRepository(context.Context, uuid.UUID, uuid.UUID, source.RepositoryInput) (source.Repository, error) {
+	return source.Repository{}, errFakeUnexpected
+}
+
+func (f *fakeSources) DeleteRepository(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakeSources) CreateSource(context.Context, uuid.UUID, uuid.UUID, source.SourceInput) (source.Source, error) {
+	return source.Source{}, errFakeUnexpected
+}
+
+func (f *fakeSources) GetSource(context.Context, uuid.UUID, uuid.UUID) (source.Source, error) {
+	return source.Source{}, nil
+}
+
+func (f *fakeSources) ListSources(ctx context.Context, userID, treeID uuid.UUID) ([]source.Source, error) {
+	if f.listSourcesFn != nil {
+		return f.listSourcesFn(ctx, userID, treeID)
+	}
+	return nil, nil
+}
+
+func (f *fakeSources) SearchSources(context.Context, uuid.UUID, uuid.UUID, string) ([]source.Source, error) {
+	return nil, nil
+}
+
+func (f *fakeSources) UpdateSource(context.Context, uuid.UUID, uuid.UUID, source.SourceInput) (source.Source, error) {
+	return source.Source{}, errFakeUnexpected
+}
+
+func (f *fakeSources) DeleteSource(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakeSources) CreateCitation(context.Context, uuid.UUID, uuid.UUID, source.CitationInput) (source.Citation, error) {
+	return source.Citation{}, errFakeUnexpected
+}
+
+func (f *fakeSources) GetCitation(context.Context, uuid.UUID, uuid.UUID) (source.Citation, error) {
+	return source.Citation{}, nil
+}
+
+func (f *fakeSources) ListCitations(ctx context.Context, userID, sourceID uuid.UUID) ([]source.Citation, error) {
+	if f.listCitationsFn != nil {
+		return f.listCitationsFn(ctx, userID, sourceID)
+	}
+	return nil, nil
+}
+
+func (f *fakeSources) UpdateCitation(context.Context, uuid.UUID, uuid.UUID, source.CitationInput) (source.Citation, error) {
+	return source.Citation{}, errFakeUnexpected
+}
+
+func (f *fakeSources) DeleteCitation(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+// fakeAssertions реализует assertion.ServiceAPI; списки по умолчанию пустые.
+type fakeAssertions struct {
+	listFn func(ctx context.Context, userID, treeID uuid.UUID, subjectType string, subjectID uuid.UUID) ([]assertion.Assertion, error)
+}
+
+func (f *fakeAssertions) Create(context.Context, uuid.UUID, uuid.UUID, assertion.Input) (assertion.Assertion, error) {
+	return assertion.Assertion{}, errFakeUnexpected
+}
+
+func (f *fakeAssertions) Get(context.Context, uuid.UUID, uuid.UUID) (assertion.Assertion, error) {
+	return assertion.Assertion{}, nil
+}
+
+func (f *fakeAssertions) List(ctx context.Context, userID, treeID uuid.UUID, subjectType string, subjectID uuid.UUID) ([]assertion.Assertion, error) {
+	if f.listFn != nil {
+		return f.listFn(ctx, userID, treeID, subjectType, subjectID)
+	}
+	return nil, nil
+}
+
+func (f *fakeAssertions) Update(context.Context, uuid.UUID, uuid.UUID, assertion.UpdateInput) (assertion.Assertion, error) {
+	return assertion.Assertion{}, errFakeUnexpected
+}
+
+func (f *fakeAssertions) Delete(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakeAssertions) Evidence(context.Context, uuid.UUID, uuid.UUID) ([]assertion.Evidence, error) {
+	return nil, nil
+}
+
+func (f *fakeAssertions) AddEvidence(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, string) (assertion.Evidence, error) {
+	return assertion.Evidence{}, errFakeUnexpected
+}
+
+func (f *fakeAssertions) RemoveEvidence(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) error {
+	return errFakeUnexpected
+}
+
+// fakeMedia реализует media.ServiceAPI; список по умолчанию пустой. Загрузка,
+// правка и чтение содержимого без настройки — неожиданный вызов: nil-ридер из
+// «пустого» Content уронил бы обработчик.
+type fakeMedia struct {
+	listFn func(ctx context.Context, userID, treeID uuid.UUID, kind string) ([]media.Object, error)
+}
+
+func (f *fakeMedia) Upload(context.Context, uuid.UUID, uuid.UUID, media.UploadInput, io.Reader) (media.Object, bool, error) {
+	return media.Object{}, false, errFakeUnexpected
+}
+
+func (f *fakeMedia) Get(context.Context, uuid.UUID, uuid.UUID) (media.Object, error) {
+	return media.Object{}, nil
+}
+
+func (f *fakeMedia) List(ctx context.Context, userID, treeID uuid.UUID, kind string) ([]media.Object, error) {
+	if f.listFn != nil {
+		return f.listFn(ctx, userID, treeID, kind)
+	}
+	return nil, nil
+}
+
+func (f *fakeMedia) Update(context.Context, uuid.UUID, uuid.UUID, media.UpdateInput) (media.Object, error) {
+	return media.Object{}, errFakeUnexpected
+}
+
+func (f *fakeMedia) Delete(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakeMedia) Link(context.Context, uuid.UUID, uuid.UUID, media.LinkInput) (media.Link, error) {
+	return media.Link{}, errFakeUnexpected
+}
+
+func (f *fakeMedia) Unlink(context.Context, uuid.UUID, uuid.UUID, string, uuid.UUID, string) error {
+	return errFakeUnexpected
+}
+
+func (f *fakeMedia) Content(context.Context, uuid.UUID, uuid.UUID) (io.ReadCloser, media.Object, error) {
+	return nil, media.Object{}, errFakeUnexpected
+}
+
+// fakePlaces реализует place.ServiceAPI; списки и карта по умолчанию пустые.
+type fakePlaces struct {
+	listFn func(ctx context.Context, userID, treeID uuid.UUID, q string) ([]place.Place, error)
+	mapFn  func(ctx context.Context, userID, treeID uuid.UUID) ([]place.MapPoint, error)
+}
+
+func (f *fakePlaces) Create(context.Context, uuid.UUID, uuid.UUID, place.PlaceInput) (place.Place, error) {
+	return place.Place{}, errFakeUnexpected
+}
+
+func (f *fakePlaces) Get(context.Context, uuid.UUID, uuid.UUID) (place.Place, error) {
+	return place.Place{}, nil
+}
+
+func (f *fakePlaces) List(ctx context.Context, userID, treeID uuid.UUID, q string) ([]place.Place, error) {
+	if f.listFn != nil {
+		return f.listFn(ctx, userID, treeID, q)
+	}
+	return nil, nil
+}
+
+func (f *fakePlaces) Update(context.Context, uuid.UUID, uuid.UUID, place.PlaceInput) (place.Place, error) {
+	return place.Place{}, errFakeUnexpected
+}
+
+func (f *fakePlaces) Delete(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakePlaces) AddName(context.Context, uuid.UUID, uuid.UUID, place.NameInput) (place.Name, error) {
+	return place.Name{}, errFakeUnexpected
+}
+
+func (f *fakePlaces) Names(context.Context, uuid.UUID, uuid.UUID) ([]place.Name, error) {
+	return nil, nil
+}
+
+func (f *fakePlaces) UpdateName(context.Context, uuid.UUID, uuid.UUID, place.NameInput) (place.Name, error) {
+	return place.Name{}, errFakeUnexpected
+}
+
+func (f *fakePlaces) DeleteName(context.Context, uuid.UUID, uuid.UUID) error {
+	return errFakeUnexpected
+}
+
+func (f *fakePlaces) MapPoints(ctx context.Context, userID, treeID uuid.UUID) ([]place.MapPoint, error) {
+	if f.mapFn != nil {
+		return f.mapFn(ctx, userID, treeID)
+	}
+	return nil, nil
+}
+
 // fakeRevisions реализует revisionLister: строки истории для маршрута.
 type fakeRevisions struct {
 	listFn func(ctx context.Context, treeID uuid.UUID, entityType string, entityID uuid.UUID, limit int) ([]revision.Row, error)
@@ -374,6 +595,10 @@ type testServices struct {
 	persons     person.ServiceAPI
 	family      family.ServiceAPI
 	events      event.ServiceAPI
+	sources     source.ServiceAPI
+	assertions  assertion.ServiceAPI
+	media       media.ServiceAPI
+	places      place.ServiceAPI
 	treeview    treeview.ServiceAPI
 	archive     archive.ServiceAPI
 	export      export.ServiceAPI
@@ -396,6 +621,18 @@ func newTestRouter(s testServices) http.Handler {
 	if s.events == nil {
 		s.events = &fakeEvents{}
 	}
+	if s.sources == nil {
+		s.sources = &fakeSources{}
+	}
+	if s.assertions == nil {
+		s.assertions = &fakeAssertions{}
+	}
+	if s.media == nil {
+		s.media = &fakeMedia{}
+	}
+	if s.places == nil {
+		s.places = &fakePlaces{}
+	}
 	if s.treeview == nil {
 		s.treeview = &fakeTreeview{}
 	}
@@ -409,7 +646,8 @@ func newTestRouter(s testServices) http.Handler {
 		s.history = &fakeRevisions{}
 	}
 	return newRouter(testConfig(), quietLogger(), "test-version", nil, s.auth, s.trees,
-		s.invitations, s.persons, s.family, s.events, s.treeview, s.archive, s.export, s.history)
+		s.invitations, s.persons, s.family, s.events, s.sources, s.assertions, s.media,
+		s.places, s.treeview, s.archive, s.export, s.history)
 }
 
 func perform(handler http.Handler, req *http.Request) *httptest.ResponseRecorder {
@@ -473,6 +711,7 @@ func TestHealthzDegraded(t *testing.T) {
 		testConfig(), quietLogger(), "test-version",
 		pingerFunc(func(context.Context) error { return errors.New("нет соединения") }),
 		&fakeAuth{}, &fakeTrees{}, &fakeInvitations{}, &fakePersons{}, &fakeFamily{}, &fakeEvents{},
+		&fakeSources{}, &fakeAssertions{}, &fakeMedia{}, &fakePlaces{},
 		&fakeTreeview{}, &fakeArchive{}, &fakeExport{}, &fakeRevisions{},
 	)
 
@@ -507,6 +746,13 @@ func TestProtectedRoutesRequireSession(t *testing.T) {
 	personID := uuid.New()
 	unionID := uuid.New()
 	eventID := uuid.New()
+	repositoryID := uuid.New()
+	sourceID := uuid.New()
+	citationID := uuid.New()
+	assertionID := uuid.New()
+	mediaID := uuid.New()
+	placeID := uuid.New()
+	placeNameID := uuid.New()
 	tests := []struct {
 		method string
 		path   string
@@ -546,6 +792,50 @@ func TestProtectedRoutesRequireSession(t *testing.T) {
 		{http.MethodDelete, "/api/v1/events/" + eventID.String()},
 		{http.MethodPost, "/api/v1/events/" + eventID.String() + "/participants"},
 		{http.MethodDelete, "/api/v1/events/" + eventID.String() + "/participants"},
+		// Исследовательский слой Phase 2: архивы и источники.
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/repositories"},
+		{http.MethodPost, "/api/v1/trees/" + treeID.String() + "/repositories"},
+		{http.MethodGet, "/api/v1/repositories/" + repositoryID.String()},
+		{http.MethodPatch, "/api/v1/repositories/" + repositoryID.String()},
+		{http.MethodDelete, "/api/v1/repositories/" + repositoryID.String()},
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/sources"},
+		{http.MethodPost, "/api/v1/trees/" + treeID.String() + "/sources"},
+		{http.MethodGet, "/api/v1/sources/" + sourceID.String()},
+		{http.MethodPatch, "/api/v1/sources/" + sourceID.String()},
+		{http.MethodDelete, "/api/v1/sources/" + sourceID.String()},
+		{http.MethodGet, "/api/v1/sources/" + sourceID.String() + "/citations"},
+		{http.MethodPost, "/api/v1/sources/" + sourceID.String() + "/citations"},
+		{http.MethodGet, "/api/v1/citations/" + citationID.String()},
+		{http.MethodPatch, "/api/v1/citations/" + citationID.String()},
+		{http.MethodDelete, "/api/v1/citations/" + citationID.String()},
+		// Утверждения и доказательства.
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/assertions"},
+		{http.MethodPost, "/api/v1/trees/" + treeID.String() + "/assertions"},
+		{http.MethodGet, "/api/v1/assertions/" + assertionID.String()},
+		{http.MethodPatch, "/api/v1/assertions/" + assertionID.String()},
+		{http.MethodDelete, "/api/v1/assertions/" + assertionID.String()},
+		{http.MethodGet, "/api/v1/assertions/" + assertionID.String() + "/evidence"},
+		{http.MethodPost, "/api/v1/assertions/" + assertionID.String() + "/evidence"},
+		{http.MethodDelete, "/api/v1/assertions/" + assertionID.String() + "/evidence/" + citationID.String() + "?direction=supports"},
+		// Медиа: список, загрузка, карточка, оригинал и привязки.
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/media"},
+		{http.MethodPost, "/api/v1/trees/" + treeID.String() + "/media"},
+		{http.MethodGet, "/api/v1/media/" + mediaID.String()},
+		{http.MethodDelete, "/api/v1/media/" + mediaID.String()},
+		{http.MethodGet, "/api/v1/media/" + mediaID.String() + "/content"},
+		{http.MethodPost, "/api/v1/media/" + mediaID.String() + "/links"},
+		{http.MethodDelete, "/api/v1/media/" + mediaID.String() + "/links"},
+		// Места, исторические названия и карта.
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/places"},
+		{http.MethodPost, "/api/v1/trees/" + treeID.String() + "/places"},
+		{http.MethodGet, "/api/v1/places/" + placeID.String()},
+		{http.MethodPatch, "/api/v1/places/" + placeID.String()},
+		{http.MethodDelete, "/api/v1/places/" + placeID.String()},
+		{http.MethodGet, "/api/v1/places/" + placeID.String() + "/names"},
+		{http.MethodPost, "/api/v1/places/" + placeID.String() + "/names"},
+		{http.MethodPatch, "/api/v1/place-names/" + placeNameID.String()},
+		{http.MethodDelete, "/api/v1/place-names/" + placeNameID.String()},
+		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/map"},
 		// Поиск, граф и история изменений.
 		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/search?q=иван"},
 		{http.MethodGet, "/api/v1/trees/" + treeID.String() + "/graph?centerPersonId=" + personID.String()},
@@ -823,6 +1113,7 @@ func TestLoginCookieFlags(t *testing.T) {
 
 			handler := newRouter(&config.Config{Env: tt.env}, quietLogger(), "test-version", nil, newAuth(),
 				&fakeTrees{}, &fakeInvitations{}, &fakePersons{}, &fakeFamily{}, &fakeEvents{},
+				&fakeSources{}, &fakeAssertions{}, &fakeMedia{}, &fakePlaces{},
 				&fakeTreeview{}, &fakeArchive{}, &fakeExport{}, &fakeRevisions{})
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login",
 				strings.NewReader(`{"email":"ivan@example.com","password":"correct horse battery staple"}`))
@@ -959,6 +1250,99 @@ func TestM2RoutesMounted(t *testing.T) {
 				t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusOK, rec.Body)
 			}
 		})
+	}
+}
+
+// TestResearchRoutesMounted проверяет, что маршруты исследовательского слоя
+// Phase 2 смонтированы под защищённой частью: с действующей сессией списки
+// обрабатывает доменный handler, а не 404 запасного маршрута. Без сессии те же
+// маршруты дают 401 в TestProtectedRoutesRequireSession.
+func TestResearchRoutesMounted(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.New()
+	treeID := uuid.New()
+	sourceID := uuid.New()
+
+	auth := &fakeAuth{userByTokenFn: func(context.Context, string) (identity.User, error) {
+		return identity.User{ID: userID}, nil
+	}}
+	handler := newTestRouter(testServices{auth: auth})
+
+	paths := []string{
+		"/api/v1/trees/" + treeID.String() + "/repositories",
+		"/api/v1/trees/" + treeID.String() + "/sources",
+		"/api/v1/sources/" + sourceID.String() + "/citations",
+		"/api/v1/trees/" + treeID.String() + "/assertions",
+		"/api/v1/trees/" + treeID.String() + "/media",
+		"/api/v1/trees/" + treeID.String() + "/places",
+		"/api/v1/trees/" + treeID.String() + "/map",
+	}
+	for _, path := range paths {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "session-token-value"})
+			rec := perform(handler, req)
+
+			if rec.Code == http.StatusNotFound {
+				t.Fatalf("маршрут не смонтирован: 404 (тело: %s)", rec.Body)
+			}
+			if rec.Code != http.StatusOK {
+				t.Fatalf("статус: получили %d, хотим %d (тело: %s)", rec.Code, http.StatusOK, rec.Body)
+			}
+		})
+	}
+}
+
+// TestMediaUploadWithoutStorage проверяет сборку без базы и без хранилища:
+// media.NewService(nil, nil, nil, nil) — та же форма сервиса, что получает
+// NewRouter при Deps.Media == nil. Загрузка не паникует на nil-хранилище, а
+// возвращает ошибку, которую HTTP-слой переводит в 500 internal_error. С
+// настоящей базой и настоящим хранилищем этот путь покрыт интеграционными
+// тестами пакета media (media_db_test.go).
+func TestMediaUploadWithoutStorage(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.New()
+	treeID := uuid.New()
+
+	service := media.NewService(nil, nil, nil, nil)
+	if _, _, err := service.Upload(context.Background(), userID, treeID,
+		media.UploadInput{OriginalName: "scan.pdf"}, strings.NewReader("%PDF-1.7")); err == nil {
+		t.Fatal("Upload без базы и хранилища вернул nil-ошибку")
+	}
+
+	auth := &fakeAuth{userByTokenFn: func(context.Context, string) (identity.User, error) {
+		return identity.User{ID: userID}, nil
+	}}
+	handler := newTestRouter(testServices{auth: auth, media: service})
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("file", "scan.pdf")
+	if err != nil {
+		t.Fatalf("multipart: %v", err)
+	}
+	if _, err := part.Write([]byte("%PDF-1.7")); err != nil {
+		t.Fatalf("multipart: записать файл: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("multipart: закрыть: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/trees/"+treeID.String()+"/media", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "session-token-value"})
+	rec := perform(handler, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("статус: получили %d, хотим %d (тело: %s)",
+			rec.Code, http.StatusInternalServerError, rec.Body)
+	}
+	if got := decodeErrorBody(t, rec).Error.Code; got != codeInternal {
+		t.Errorf("код ошибки: получили %q, хотим %q", got, codeInternal)
 	}
 }
 
