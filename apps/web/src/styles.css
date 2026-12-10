@@ -1123,6 +1123,482 @@ a.button:hover {
   color: var(--muted);
 }
 
+/* --- Исследование: источники, утверждения, документы, места и карта --- */
+
+.research-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.9rem;
+}
+
+.research-nav-card {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.9rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.research-nav-card:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+
+.research-nav-title {
+  font-family: var(--font-serif);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.research-nav-note {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.research-list,
+.citation-list,
+.map-point-list,
+.evidence-list {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.research-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+}
+
+.research-row:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  text-decoration: none;
+}
+
+.research-row-main {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.research-row-title {
+  font-weight: 600;
+}
+
+.research-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.meta-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.meta-row {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.meta-row dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.meta-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.archive-trail {
+  display: grid;
+  gap: 0.4rem;
+  padding-left: 1.2rem;
+  margin: 0;
+}
+
+.archive-step {
+  padding: 0.5rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.archive-step-name {
+  margin-right: 0.4rem;
+  font-weight: 600;
+}
+
+.citation-card,
+.assertion-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.citation-head h3 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.citation-interpretation {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.9rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.media-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.media-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+
+.media-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media-file-icon {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.media-body {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.7rem 0.8rem;
+}
+
+.media-body h3 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.98rem;
+  overflow-wrap: anywhere;
+}
+
+.media-body p {
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.media-hash {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.76rem !important;
+}
+
+.media-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.media-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+}
+
+.drop-zone {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 1.4rem;
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  text-align: center;
+}
+
+.drop-zone--active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.drop-zone-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.drop-zone .button {
+  margin-top: 0.35rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.checkbox-field input {
+  width: auto;
+}
+
+.assertions-block {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.assertion-list {
+  display: grid;
+  gap: 0.8rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.assertion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.assertion-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.assertion-version {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+
+.assertion-text {
+  margin: 0;
+  font-size: 1.02rem;
+  overflow-wrap: anywhere;
+}
+
+.assertion-evidence {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--line);
+}
+
+.assertion-evidence h4 {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.section-header--compact {
+  margin-bottom: 0;
+}
+
+.evidence-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.evidence-text {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.evidence-source {
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+
+.evidence-form {
+  display: grid;
+  gap: 0.8rem;
+  padding: 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.badge--assertion-unverified {
+  background: #ece9e2;
+  color: #5d5b52;
+}
+
+.badge--assertion-hypothesis {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.badge--assertion-probable {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.badge--assertion-confirmed {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.badge--assertion-disputed {
+  background: #f6e6d4;
+  color: #8a4f14;
+}
+
+.badge--assertion-refuted {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.badge--evidence-supports {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.badge--evidence-refutes {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.map-section {
+  display: grid;
+  gap: 0.75rem;
+  scroll-margin-top: 1.5rem;
+}
+
+.map-canvas {
+  height: clamp(280px, 46vh, 460px);
+  overflow: hidden;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.map-point-list {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+.map-point-link {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.65rem 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+}
+
+.map-point-link:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  text-decoration: none;
+}
+
+.map-point-name {
+  font-weight: 600;
+}
+
+.map-point-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.map-attribution {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.map-popup {
+  display: grid;
+  gap: 0.15rem;
+  font-family: var(--font-sans);
+}
+
+.map-popup-title {
+  font-size: 0.95rem;
+}
+
+.map-popup-kind {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.map-popup-link {
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+}
+
 /* --- Адаптивность --- */
 
 @media (max-width: 860px) {
@@ -1151,6 +1627,11 @@ a.button:hover {
 
   .person-header .page-actions {
     margin-left: 0;
+  }
+
+  .meta-row {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
   }
 }
 

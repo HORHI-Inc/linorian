@@ -6,10 +6,12 @@ import {
   createEvent,
   getPerson,
   getPersonEvents,
+  getTree,
   type EventDateInput,
   type PersonNameInput,
 } from '../api/client';
-import type { Person, PersonEvent } from '../api/types';
+import type { Person, PersonEvent, Role } from '../api/types';
+import { AssertionsPanel } from '../components/AssertionsPanel';
 import { humanErrorMessage } from '../lib/errors';
 import {
   dateExpressionLabel,
@@ -350,6 +352,7 @@ function AddNameForm({ personId, onSaved, onCancel }: AddNameFormProps) {
 export function PersonPage() {
   const { personId } = useParams<{ personId: string }>();
   const [person, setPerson] = useState<Person | null>(null);
+  const [role, setRole] = useState<Role>('viewer');
   const [events, setEvents] = useState<PersonEvent[]>([]);
   const [graph, setGraph] = useState<TreeGraph | null>(null);
   const [loading, setLoading] = useState(true);
@@ -379,12 +382,19 @@ export function PersonPage() {
       const loaded = await getPerson(personId);
       setPerson(loaded);
 
-      const [eventsResult, graphResult] = await Promise.allSettled([
+      const [eventsResult, graphResult, treeResult] = await Promise.allSettled([
         getPersonEvents(personId),
         loaded.treeId === undefined
           ? Promise.resolve(null)
           : fetchTreeGraph(loaded.treeId, personId, 1, 1),
+        loaded.treeId === undefined ? Promise.resolve(null) : getTree(loaded.treeId),
       ]);
+
+      if (treeResult.status === 'fulfilled' && treeResult.value !== null) {
+        setRole(treeResult.value.role);
+      } else {
+        setRole('viewer');
+      }
 
       if (eventsResult.status === 'fulfilled') {
         setEvents(eventsResult.value);
@@ -713,6 +723,14 @@ export function PersonPage() {
                 )}
               </section>
 
+              {person.treeId !== undefined && (
+                <AssertionsPanel
+                  treeId={person.treeId}
+                  personId={person.id}
+                  role={role}
+                />
+              )}
+
               {person.notes !== undefined && person.notes !== null && person.notes !== '' && (
                 <section className="notes">
                   <h2>Заметки</h2>
@@ -798,11 +816,20 @@ export function PersonPage() {
           aria-labelledby="tab-sources"
         >
           <div className="empty-state">
-            <h2>Источники</h2>
+            <h2>Источники дерева</h2>
             <p>
-              Здесь появятся архивные ссылки, цитаты и доказательства с ролью
-              «подтверждает / опровергает». Раздел относится к этапу Research.
+              Архивы, источники и цитаты ведутся в разделе «Источники».
+              Утверждения персоны и привязанные к ним цитаты — в блоке
+              «Утверждения и доказательства» на вкладке «Информация».
             </p>
+            {person.treeId !== undefined && (
+              <Link
+                className="button button--ghost"
+                to={`/trees/${person.treeId}/sources`}
+              >
+                Открыть источники
+              </Link>
+            )}
           </div>
         </section>
       )}
@@ -815,11 +842,19 @@ export function PersonPage() {
           aria-labelledby="tab-photos"
         >
           <div className="empty-state">
-            <h2>Фотографии</h2>
+            <h2>Документы и фотографии</h2>
             <p>
-              Галерея фото и документов появится вместе с медиамодулем. Оригиналы
-              и производные версии будут храниться раздельно.
+              Сканы документов, фотографии и аудиозаписи хранятся в галерее
+              дерева; там же их можно привязать к персоне или событию.
             </p>
+            {person.treeId !== undefined && (
+              <Link
+                className="button button--ghost"
+                to={`/trees/${person.treeId}/media`}
+              >
+                Открыть документы
+              </Link>
+            )}
           </div>
         </section>
       )}

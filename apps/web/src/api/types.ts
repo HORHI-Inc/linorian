@@ -87,6 +87,227 @@ export interface SearchHit {
   score?: number;
 }
 
+/** Вид единицы хранения в иерархии архива. */
+export type RepositoryKind =
+  | 'archive'
+  | 'fond'
+  | 'opis'
+  | 'delo'
+  | 'library'
+  | 'registry'
+  | 'museum'
+  | 'website'
+  | 'other';
+
+/** Вид источника (EP-007, миграция 00010). */
+export type SourceKind =
+  | 'document'
+  | 'book'
+  | 'article'
+  | 'website'
+  | 'interview'
+  | 'record'
+  | 'photograph'
+  | 'other';
+
+/** Единица хранения архива: архив, фонд, опись, дело или библиотечная запись. */
+export interface Repository {
+  id: string;
+  treeId: string;
+  parentId: string | null;
+  kind: RepositoryKind;
+  name: string;
+  referenceCode: string;
+  placeId: string | null;
+  notes: string;
+  version?: number;
+}
+
+/** Источник: документ, книга, запись или интервью, к которому ведёт цитата. */
+export interface Source {
+  id: string;
+  treeId: string;
+  repositoryId: string | null;
+  kind: SourceKind;
+  title: string;
+  author: string;
+  publication: string;
+  year: number | null;
+  url: string;
+  archiveReference: string;
+  license: string;
+  accessTerms: string;
+  notes: string;
+  version?: number;
+}
+
+/** Цитата из источника: страница, лист, текст и интерпретация. */
+export interface Citation {
+  id: string;
+  treeId: string;
+  sourceId: string;
+  page: string;
+  sheet: string;
+  quote: string;
+  interpretation: string;
+  /** Выделенный фрагмент (jsonb) или null, если фрагмент не задан. */
+  fragment: unknown;
+  version?: number;
+}
+
+/** Статус достоверности утверждения. */
+export type AssertionStatus =
+  | 'unverified'
+  | 'hypothesis'
+  | 'probable'
+  | 'confirmed'
+  | 'disputed'
+  | 'refuted';
+
+/** Предикат утверждения: о чём именно утверждение. */
+export type AssertionPredicate =
+  | 'name'
+  | 'birth'
+  | 'death'
+  | 'sex'
+  | 'parent'
+  | 'partner'
+  | 'event'
+  | 'residence'
+  | 'occupation'
+  | 'religion'
+  | 'education'
+  | 'military'
+  | 'property'
+  | 'burial'
+  | 'other';
+
+/** Субъект утверждения. */
+export type AssertionSubjectType = 'person' | 'event' | 'union' | 'place';
+
+/** Утверждение о субъекте с версией, статусом и автором. */
+export interface Assertion {
+  id: string;
+  treeId: string;
+  subjectType: AssertionSubjectType;
+  subjectId: string;
+  predicate: AssertionPredicate;
+  /** Структурированное значение; верхний уровень — JSON-объект. */
+  value: Record<string, unknown>;
+  displayText: string;
+  status: AssertionStatus;
+  authorUserId: string | null;
+  version: number;
+}
+
+/** Направление доказательства: подтверждает или опровергает. */
+export type EvidenceDirection = 'supports' | 'refutes';
+
+/** Привязка цитаты к утверждению. */
+export interface AssertionEvidence {
+  assertionId: string;
+  citationId: string;
+  direction: EvidenceDirection;
+  note: string;
+}
+
+/** Вид медиаобъекта. */
+export type MediaKind = 'document' | 'photo' | 'audio' | 'video' | 'other';
+
+/** Тип цели привязки медиа. */
+export type MediaTargetType =
+  | 'person'
+  | 'event'
+  | 'union'
+  | 'source'
+  | 'citation'
+  | 'place';
+
+/** Роль медиа при привязке к сущности. */
+export type MediaLinkRole = 'portrait' | 'document' | 'illustration' | 'other';
+
+/** Медиаобъект: скан, фото, аудио или видео в дереве. */
+export interface MediaObject {
+  id: string;
+  treeId: string;
+  kind: MediaKind;
+  originalName: string;
+  mime: string;
+  sizeBytes: number;
+  sha256: string;
+  width: number;
+  height: number;
+  caption: string;
+  sourceId: string | null;
+  uploadedBy: string | null;
+}
+
+/** Привязка медиаобъекта к персоне, событию, источнику или другому объекту. */
+export interface MediaLink {
+  mediaId: string;
+  targetType: MediaTargetType;
+  targetId: string;
+  role: MediaLinkRole;
+  position: number;
+}
+
+/** Вид места. */
+export type PlaceKind =
+  | 'country'
+  | 'region'
+  | 'district'
+  | 'city'
+  | 'town'
+  | 'village'
+  | 'church'
+  | 'cemetery'
+  | 'estate'
+  | 'other';
+
+/** Источник координат места. */
+export type CoordSource = 'manual' | 'wikidata' | 'osm' | 'other';
+
+/** Место: населённый пункт, церковь, кладбище или иная географическая точка. */
+export interface Place {
+  id: string;
+  treeId: string;
+  parentId: string | null;
+  kind: PlaceKind;
+  latitude: number | null;
+  longitude: number | null;
+  coordSource: string;
+  license: string;
+  notes: string;
+  version: number;
+}
+
+/** Историческое название места с периодом применимости. */
+export interface PlaceName {
+  id: string;
+  treeId: string;
+  placeId: string;
+  name: string;
+  language: string;
+  transliteration: string;
+  periodStart: number | null;
+  periodEnd: number | null;
+  preferred: boolean;
+}
+
+/** Место вместе со всеми названиями (GET /places/{placeId}). */
+export interface PlaceDetail extends Place {
+  names: PlaceName[];
+}
+
+/** Точка карты из GET /trees/{treeId}/map. */
+export interface MapPoint {
+  id: string;
+  display: string;
+  kind: PlaceKind;
+  latitude: number;
+  longitude: number;
+}
+
 /** Персона в объёме, который нужен карточке и списку дерева. */
 export interface Person {
   id: string;
