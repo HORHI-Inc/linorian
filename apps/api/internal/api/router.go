@@ -3,10 +3,12 @@
 //
 // Роутер — единственное место, где доменные модули встречаются друг с другом:
 // identity отвечает за вход и текущего пользователя, trees — за деревья и
-// участие, person/family/event — за ядро генеалогии, treeview — за поиск и
-// срез графа, archive — за резервное копирование дерева (JSON-архив),
-// export — за SVG/PDF сцену дерева, платформенные пакеты — за конфигурацию,
-// здоровье, ошибки, историю изменений и аудит.
+// участие, person/family/event — за ядро генеалогии, source — за архивы,
+// источники и цитаты, assertion — за утверждения и доказательства, media — за
+// медиаобъекты и Storage Adapter, place — за места, их названия и карту,
+// treeview — за поиск и срез графа, archive — за резервное копирование дерева
+// (JSON-архив), export — за SVG/PDF сцену дерева, платформенные пакеты — за
+// конфигурацию, здоровье, ошибки, историю изменений и аудит.
 // Сами модули о маршрутах друг друга не знают, поэтому сборка живёт здесь.
 //
 // Публичные маршруты — только те, где сессии ещё нет или она не нужна:
@@ -34,18 +36,23 @@ import (
 	"time"
 
 	"github.com/HORHI-Inc/linorian/apps/api/internal/archive"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/assertion"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/event"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/export"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/family"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/identity"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/invitations"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/media"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/person"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/place"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/audit"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/authz"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/config"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/healthz"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/httpx"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/revision"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/platform/storage"
+	"github.com/HORHI-Inc/linorian/apps/api/internal/source"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/trees"
 	"github.com/HORHI-Inc/linorian/apps/api/internal/treeview"
 	"github.com/google/uuid"
@@ -69,6 +76,7 @@ const (
 type Deps struct {
 	Cfg     *config.Config
 	Pool    *pgxpool.Pool
+	Media   storage.Storage
 	Version string
 	Logger  *slog.Logger
 }
@@ -77,6 +85,10 @@ type Deps struct {
 // общие middleware. Pool — боевой пул PostgreSQL; nil допускается только для
 // сборки без базы (тесты и служебные проверки): тогда /healthz не проверяет
 // базу, а журнал аудита не подключается, чтобы не писать в никуда.
+//
+// Media — Storage Adapter медиафайлов (локальный том или S3 позже). nil тоже
+// допустим только без базы: сервис медиа собирается, но загрузка и выдача
+// оригинала отвечают internal_error, а не паникуют.
 //
 // Cfg обязателен: из него берётся APP_ENV для флага Secure у cookie сессии.
 func NewRouter(deps Deps) (http.Handler, error) {
@@ -108,6 +120,16 @@ func NewRouter(deps Deps) (http.Handler, error) {
 	eventService := event.NewService(deps.Pool, treeService, history)
 	treeviewService := treeview.NewService(deps.Pool, treeService)
 
+	// Исследовательский слой Phase 2: архивы/источники/цитаты, утверждения с
+	// доказательствами, медиа и места. Все четыре сервиса получают общий
+	// treeService как RoleLookup и общий журнал истории; медиа ещё и Storage
+	// Adapter из Deps. nil-хранилище не мешает сборке без базы: загрузка и
+	// выдача оригинала вернут internal_error на уровне обработчика.
+	sourceService := source.NewService(deps.Pool, treeService, history)
+	assertionService := assertion.NewService(deps.Pool, treeService, history)
+	placeService := place.NewService(deps.Pool, treeService, history)
+	mediaService := media.NewService(deps.Pool, treeService, deps.Media, history)
+
 	// Резервное копирование и экспорт сцены собираются по тем же правилам, что
 	// и остальные доменные сервисы: при nil-пуле конструкторы только сохраняют
 	// зависимости, а в хранилище ходят обработчики под сессией. Архив проверяет
@@ -125,7 +147,8 @@ func NewRouter(deps Deps) (http.Handler, error) {
 	}
 
 	return newRouter(deps.Cfg, logger, deps.Version, pinger, identityService, treeService,
-		invitationService, personService, familyService, eventService, treeviewService,
+		invitationService, personService, familyService, eventService, sourceService,
+		assertionService, mediaService, placeService, treeviewService,
 		archiveService, exportService, history), nil
 }
 
@@ -157,6 +180,10 @@ func newRouter(
 	personService person.ServiceAPI,
 	familyService family.ServiceAPI,
 	eventService event.ServiceAPI,
+	sourceService source.ServiceAPI,
+	assertionService assertion.ServiceAPI,
+	mediaService media.ServiceAPI,
+	placeService place.ServiceAPI,
 	treeviewService treeview.ServiceAPI,
 	archiveService archive.ServiceAPI,
 	exportService export.ServiceAPI,
@@ -190,6 +217,12 @@ func newRouter(
 	person.NewHandler(personService).Register(protected, APIPrefix)
 	family.NewHandler(familyService).Register(protected, APIPrefix)
 	event.NewHandler(eventService).Register(protected, APIPrefix)
+	// Исследовательский слой Phase 2: источники, утверждения, медиа и места.
+	// Каждый модуль вешает свои маршруты сам под защищённым префиксом.
+	source.NewHandler(sourceService).Register(protected, APIPrefix)
+	assertion.NewHandler(assertionService).Register(protected, APIPrefix)
+	media.NewHandler(mediaService).Register(protected, APIPrefix)
+	place.NewHandler(placeService).Register(protected, APIPrefix)
 	treeview.NewHandler(treeviewService).Register(protected, APIPrefix)
 	// Экспорт дерева — два модуля на одном префиксе: archive отдаёт JSON-архив
 	// по /trees/{treeId}/export, export — SVG и PDF по /export.svg и /export.pdf.
